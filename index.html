@@ -1219,18 +1219,18 @@ function vMissing(){ const {items:it0,pn}=missList(), cnt={}; it0.forEach(x=>x.a
 let oQ="",oG="all",oOpen=null;
 const O_SEC=[[7,"💰 مفوتر"],[6,"📦 مسلَّم · لم يُفوتر"],[5,"لومبلاج"],[4,"بلانشا"],[3,"سبيسيال"],[2,"النضافة"],[1,"المجموعة (الخياطة)"],[0,"التقطيع"]];
 function vOrd(){
-  let R,all=[];try{ R=compute(st); all=ocData(R,st.models); }catch(e){ console.error(e); view.innerHTML='<div class="card">تعذّر بناء القائمة</div>'; return; }
+  let R,all=[];try{ R=compute(st); }catch(e){ console.error(e); view.innerHTML='<div class="card">تعذّر بناء القائمة</div>'; return; }
   if(!oOpen) oOpen=new Set([5,4,3,2,1,0]);
   const E=esc, fq=n=>fa(n), q=oQ.trim().toLowerCase();
-  const {cards}=ocCards(), used=new Set(all.filter(o=>o.card).map(o=>o.card.id));
-  const orph=cards.filter(c=>!used.has(c.id)&&!st.models.some(m=>(m.cid&&m.cid===c.id)||(m.uid&&c.mid===m.uid)));
-  const OD=stkOrders(), oq=c=>+c.qty||+(OD.find(z=>z.id===c.id)||{}).pcs||0; const lines=[]; const seen=new Set();
-  all.forEach(o=>o.ms.forEach(x=>{ const m=st.models[x.r.i]; if(!m||seen.has(x.r.i)) return; seen.add(x.r.i); const si=stageInfo(x.r,R); let k=si.k; const inv=!!(m.inv||m.payBy); const sec=(k===6&&inv)?7:k; lines.push({i:x.r.i,name:o.name,g:x.r.g,q:(+x.r.q||(o.card&&+o.card.qty)||0),k,sec,days:si.days,inv}); }));
+  try{ trkSync(); }catch(e){}
+  const PN=trkPend(); const lines=[];
+  allM(R).forEach(r=>{ const m=st.models[r.i]||{}; const si=stageInfo(r,R); const k=si.k; const inv=!!(m.inv||m.payBy); lines.push({i:r.i,name:r.m,g:r.g,q:+r.q||0,k,sec:(k===6&&inv)?7:k,days:si.days,inv}); });
   const gl=[...new Set(lines.map(l=>String(l.g)).filter(Boolean))].sort((a,b)=>a-b);
+  const orphOk=PN.filter(c=>oG==="all"&&(!q||String(c.name||"").toLowerCase().includes(q)));
   const ok=l=>(oG==="all"||String(l.g)===oG)&&(!q||(l.name+" g"+l.g).toLowerCase().includes(q));
-  const orphOk=orph.filter(c=>oG==="all"&&(!q||String(c.name||"").toLowerCase().includes(q)));
+  
   const by=k=>lines.filter(l=>l.sec===k&&ok(l));
-  const sum=k=>by(k).reduce((a,l)=>a+(+l.q||0),0)+(k===0?orphOk.reduce((a,c)=>a+oq(c),0):0);
+  const sum=k=>by(k).reduce((a,l)=>a+(+l.q||0),0)+(k===0?orphOk.reduce((a,c)=>a+(+c.pcs||0),0):0);
   const cnt=k=>by(k).length+(k===0?orphOk.length:0);
   let h=`<div class="ofl"><input type="search" id="oq" placeholder="بحث: طلبية أو مجموعة…" value="${E(oQ)}"></div>
   <div class="stg" style="margin:0 0 6px"><button class="sc ${oG==="all"?"c":""}" data-og="all">كل المجموعات</button>${gl.map(g=>`<button class="sc ${oG===g?"c":""}" data-og="${g}">G${g}</button>`).join("")}</div>
@@ -1243,7 +1243,7 @@ function vOrd(){
       const sel=`<select data-osel="${l.i}">${[0,1,2,3,4,5,6].map(j=>`<option value="${j}" ${j===l.k?"selected":""}>${STAGES[j]}</option>`).join("")}</select>`;
       h+=`<div style="border-top:1px dashed var(--line);padding:8px 0"><div style="display:flex;justify-content:space-between;gap:8px"><b data-oe="${l.i}" style="cursor:pointer">${E(l.name)}</b><span class="note" style="margin:0">G${l.g} · ${fq(l.q)}${l.days!=null?" · "+fq(l.days)+" يوم":""}</span></div>
       <div style="display:flex;gap:6px;margin-top:6px;align-items:center">${l.k>0?`<button class="btn alt" data-stg="${l.i}:${pv}" title="رجوع">◀ ${STAGES[pv]}</button>`:""}${l.k<6?`<button class="btn" data-stg="${l.i}:${nx}">${STAGES[nx]} ▶</button>`:""}${sel}</div></div>`; });
-    if(k===0) orphOk.forEach(c=>{ h+=`<div style="border-top:1px dashed var(--line);padding:8px 0"><div style="display:flex;justify-content:space-between"><b>${E(c.name||"")}</b><span class="note" style="margin:0">${fq(oq(c))} قطعة · لم تُسنَد لمجموعة</span></div><div style="margin-top:6px"><button class="btn" data-oa="cutting">🧵 فتح التقطيع</button></div></div>`; });
+    if(k===0) orphOk.forEach(c=>{ h+=`<div style="border-top:1px dashed var(--line);padding:8px 0"><div style="display:flex;justify-content:space-between"><b>${E(c.name||"")}</b><span class="note" style="margin:0">${fq(c.pcs||0)} قطعة · لم تُسنَد لمجموعة</span></div><div style="margin-top:6px"><button class="btn" data-omk="${E(c.id)}">➕ إنشاء موديل للمجموعة</button></div></div>`; });
     h+=`</div></details>`; });
   h+=`<div style="display:flex;gap:6px;margin-top:6px"><button class="btn alt" data-oa="cutting">🧵 بطاقات التقطيع</button><button class="btn alt" data-oa="models">✏️ كل الموديلات</button><button class="btn alt" data-oa="track">🧭 التتبع</button></div>`;
   view.innerHTML=h; decor("ord");
@@ -1254,6 +1254,7 @@ function vOrd(){
   view.querySelectorAll("[data-stg]").forEach(b=>b.onclick=()=>setStage(b.dataset.stg));
   view.querySelectorAll("[data-osel]").forEach(s=>s.onchange=()=>setStage(s.dataset.osel+":"+s.value));
   view.querySelectorAll("[data-oe]").forEach(b=>b.onclick=()=>{ mEdit=+b.dataset.oe; go("models"); });
+  view.querySelectorAll("[data-omk]").forEach(b=>b.onclick=()=>{ const o=PN.find(x=>x.id===b.dataset.omk); if(!o) return; st.models.push({g:"",name:o.name,cid:o.id,qty:o.pcs?String(o.pcs):"",price:"",sale:"",start:"",end:"",fixed:0,joint:"",done:"",stage:0,stageDate:st.today||"",cutEnd:o.date||st.today||"",hist:{0:o.date||st.today||""}}); save(); mEdit=st.models.length-1; go("models"); });
   view.querySelectorAll("[data-oa]").forEach(b=>b.onclick=()=>go(b.dataset.oa));
 }
 function renderTab(t){ try{ if(!(VM&&VM.on)&&(costSync()+archVals()+invSync()+lateSync())) save(); }catch(e){} const fn=({missing:vMissing,home:vHome,today:vToday,track:vTrack,forecast:vForecast,workers:vWorkers,groups:vGroups,models:vModels,costs:vCosts,forms:vForms,report:vReport,cmp:vCompare,menu:vMenu,quick:vQuick,qtask:vQTask,charts:vCharts,ocost:vOCost,profit:vProfit,invoice:vInvoice,stock:vStock,cutting:vCut,ord:vOrd})[t];
