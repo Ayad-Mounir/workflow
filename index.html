@@ -1075,8 +1075,8 @@ function vQuick(){ const R=compute(st), S=R.M.filter(r=>r.sp!==null), ts=S.reduc
   view.oninput=null; view.onchange=null; view.onclick=e=>{ const i=e.target.id, iso=new Date(R.TODAY).toISOString().slice(0,10), fm="تقرير_نهاية_الشهر_"+st.year+"-"+st.month+".pdf", fd="تقرير_اليوم_"+iso+".pdf";
     if(i==="dypdf") exportPdf(e.target,"#dypg .rp","p",fd); if(i==="dyshare") sharePdf(e.target,"#dypg .rp","p",fd); if(i==="mepdf") exportPdf(e.target,"#mepg .rp","p",fm); if(i==="meshare") sharePdf(e.target,"#mepg .rp","p",fm); };
 }
-const SEC={stock:["stock"],models:["cutting","models","missing"],today:["today","workers","groups"],track:["track","forecast"],report:["home","report","charts","profit","cmp","quick","qtask","forms"],invoice:["invoice","ocost"],costs:["costs"]}, DEFT={report:"home",models:"cutting"};
-const SUBL={today:"تسجيل اليوم",workers:"جدول العمال",groups:"المجموعات",cutting:"التقطيع",models:"الإنتاج",missing:"ناقصة",track:"المراحل",forecast:"توقع",home:"اللوحة",report:"شامل",charts:"رسوم",profit:"الأرباح",cmp:"مقارنة",quick:"يومي",qtask:"مهام سريعة",forms:"الفيشات",invoice:"الفوترة",ocost:"التكلفة",stock:"المخزون",costs:"الإعدادات"};
+const SEC={stock:["stock"],models:["ord","cutting","models","missing"],today:["today","workers","groups"],track:["track","forecast"],report:["home","report","charts","profit","cmp","quick","qtask","forms"],invoice:["invoice","ocost"],costs:["costs"]}, DEFT={report:"home",models:"ord"};
+const SUBL={today:"تسجيل اليوم",workers:"جدول العمال",groups:"المجموعات",ord:"الطلبيات",cutting:"التقطيع",models:"الإنتاج",missing:"ناقصة",track:"المراحل",forecast:"توقع",home:"اللوحة",report:"شامل",charts:"رسوم",profit:"الأرباح",cmp:"مقارنة",quick:"يومي",qtask:"مهام سريعة",forms:"الفيشات",invoice:"الفوترة",ocost:"التكلفة",stock:"المخزون",costs:"الإعدادات"};
 const secOf=t=>Object.keys(SEC).find(k=>SEC[k].includes(t))||t;
 function subNav(k){ const L=SEC[secOf(k)]||[]; if(L.length<2) return ""; return `<div class="stg noprint" style="margin:0 0 10px">${L.map(x=>`<button class="sc ${x===k?"c":""}" data-sub="${x}">${SUBL[x]}</button>`).join("")}</div>`; }
 function decor(k){ if(tab!==k) return; view.insertAdjacentHTML("afterbegin",subNav(k)+(k==="today"?`<div id="todoWrap">${todoCard(compute(st))}</div>`:"")); }
@@ -1215,7 +1215,34 @@ function vMissing(){ const {items:it0,pn}=missList(), cnt={}; it0.forEach(x=>x.a
    +items.map(({i,m,a})=>`<div class="orow" data-edit2="${i}"><div class="oh"><b>${esc(m.name)||"(بلا اسم)"}</b><span class="tag">${m.g?"G"+esc(m.g):"بلا مجموعة"}</span></div><div class="od">${a.map(x=>`<span style="color:var(--warn)">⚠ ${esc(x)}</span>`).join("")}</div></div>`).join("");
   view.oninput=null; view.onchange=null; view.onclick=e=>{ const mb=e.target.closest("[data-mr]"); if(mb){ mrF=mb.dataset.mr; return vMissing(); } const r=e.target.closest("[data-edit2],[data-go2]"); if(!r) return; if(r.dataset.go2) return go(r.dataset.go2); mEdit=+r.dataset.edit2; go("models"); }; }
 { const f=vMissing; vMissing=function(){ f(); decor("missing"); }; }
-function renderTab(t){ try{ if(!(VM&&VM.on)&&(costSync()+archVals()+invSync()+lateSync())) save(); }catch(e){} const fn=({missing:vMissing,home:vHome,today:vToday,track:vTrack,forecast:vForecast,workers:vWorkers,groups:vGroups,models:vModels,costs:vCosts,forms:vForms,report:vReport,cmp:vCompare,menu:vMenu,quick:vQuick,qtask:vQTask,charts:vCharts,ocost:vOCost,profit:vProfit,invoice:vInvoice,stock:vStock,cutting:vCut})[t];
+
+let oQ="",oF="all";
+function vOrd(){
+  let R,all=[];try{ R=compute(st); all=ocData(R,st.models); }catch(e){ console.error(e); view.innerHTML='<div class="card">تعذّر بناء قائمة الطلبيات</div>'; return; }
+  const {cards}=ocCards(), used=new Set(all.filter(o=>o.card).map(o=>o.card.id));
+  const orph=cards.filter(c=>!used.has(c.id)&&!st.models.some(m=>(m.cid&&m.cid===c.id)||(m.uid&&c.mid===m.uid)));
+  const q=oQ.trim().toLowerCase();
+  const rows=all.map(o=>{ const L0=o.ms.map(x=>({g:x.r.g,q:x.r.q,k:stageInfo(x.r,R).k})), L=L0.filter((z,i)=>L0.findIndex(y=>y.g===z.g&&y.q===z.q&&y.k===z.k)===i); const dl=L.length>0&&L.every(z=>z.k===DLV); const mk=L.length?Math.min(...L.map(z=>z.k)):0; return {o,L,dl,mk,st:dl?"d":(L.length?"p":"c")}; });
+  const cnt=v=>rows.filter(r=>v==="all"||r.st===v).length+(v==="c"||v==="all"?orph.length:0);
+  const chip=(v,l)=>`<button class="sc ${oF===v?"c":""}" data-of="${v}">${l} ${cnt(v)}</button>`;
+  const E=esc, fq=n=>fa(n);
+  let h=`<div class="ofl"><input type="search" id="oq" placeholder="بحث: اسم الطلبية…" value="${E(oQ)}"></div><div class="stg" style="margin:0 0 10px">${chip("all","الكل")}${chip("c","تقطيع فقط")}${chip("p","في الإنتاج")}${chip("d","مسلَّمة")}</div>`;
+  const list=rows.filter(r=>(oF==="all"||oF===r.st)&&(!q||String(r.o.name).toLowerCase().includes(q)));
+  list.sort((a,b)=>(a.st==="d")-(b.st==="d")||String(b.o.inf.start||"").localeCompare(String(a.o.inf.start||"")));
+  list.forEach(r=>{ const o=r.o, I=o.inf, col=r.dl?"var(--ok)":"var(--warn)";
+    h+=`<div class="card" style="border-inline-start:4px solid ${col}"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><b>${E(o.name)}</b><span class="note" style="margin:0">${fq(o.q)} قطعة</span></div>
+    <div class="note">${E(I.state)}${I.start?" · بدأت "+dm(pd(I.start)):""}${I.days?" · "+fa(I.days,1)+" يوم عمل":""}</div>
+    <div style="margin:6px 0;display:flex;flex-wrap:wrap;gap:6px">${o.card?`<span class="note" style="margin:0">🧵 تقطيع: ${E(o.card.name||"")}</span>`:`<span class="note" style="margin:0;color:var(--warn)">⚠ بلا بطاقة تقطيع</span>`}</div>
+    ${r.L.map(z=>`<div style="display:flex;justify-content:space-between;padding:4px 0;border-top:1px dashed var(--line)"><span>G${z.g} · ${fq(z.q)} قطعة</span><b style="color:${z.k===DLV?"var(--ok)":"var(--fg)"}">${STAGES[z.k]||"جارية"}</b></div>`).join("")}
+    <div style="display:flex;gap:6px;margin-top:8px"><button class="btn" data-oa="models">✏️ المجموعات</button><button class="btn" data-oa="track">🧭 المراحل</button><button class="btn" data-oa="cutting">🧵 التقطيع</button></div></div>`; });
+  if(oF==="all"||oF==="c") orph.filter(c=>!q||String(c.name||"").toLowerCase().includes(q)).forEach(c=>{ h+=`<div class="card" style="border-inline-start:4px solid var(--mut)"><div style="display:flex;justify-content:space-between"><b>${E(c.name||"")}</b><span class="note" style="margin:0">${fq(c.qty||0)} قطعة</span></div><div class="note">🧵 بطاقة تقطيع · لم تُسنَد لمجموعة بعد</div><div style="margin-top:8px"><button class="btn" data-oa="cutting">🧵 فتح التقطيع</button></div></div>`; });
+  if(!list.length&&!orph.length) h+='<div class="card note">لا توجد طلبيات</div>';
+  view.innerHTML=h; decor("ord");
+  const qi=view.querySelector("#oq"); if(qi) qi.oninput=()=>{ oQ=qi.value; const p=qi.selectionStart; vOrd(); const n=view.querySelector("#oq"); if(n){ n.focus(); try{ n.setSelectionRange(p,p); }catch(e){} } };
+  view.querySelectorAll("[data-of]").forEach(b=>b.onclick=()=>{ oF=b.dataset.of; vOrd(); });
+  view.querySelectorAll("[data-oa]").forEach(b=>b.onclick=()=>go(b.dataset.oa));
+}
+function renderTab(t){ try{ if(!(VM&&VM.on)&&(costSync()+archVals()+invSync()+lateSync())) save(); }catch(e){} const fn=({missing:vMissing,home:vHome,today:vToday,track:vTrack,forecast:vForecast,workers:vWorkers,groups:vGroups,models:vModels,costs:vCosts,forms:vForms,report:vReport,cmp:vCompare,menu:vMenu,quick:vQuick,qtask:vQTask,charts:vCharts,ocost:vOCost,profit:vProfit,invoice:vInvoice,stock:vStock,cutting:vCut,ord:vOrd})[t];
   const R0=VM.real||st, k=VT.has(t)?VK[t]:null;
   if(k&&R0.arch&&R0.arch[k]){ if(!(VM.on&&VM.on.t===t&&VM.on.k===k)){ if(VM.on) vmExit(); vmEnter(t,k); } } else if(VM.on) vmExit();
   fn(); vmEnsure(); try{ $("#monthLbl").textContent=mLabel()+(VM.on?" · للاطلاع":""); }catch(e){} }
