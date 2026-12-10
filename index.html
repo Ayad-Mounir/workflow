@@ -1257,6 +1257,13 @@ function vOrd(){
   view.querySelectorAll("[data-omk]").forEach(b=>b.onclick=()=>{ const o=PN.find(x=>x.id===b.dataset.omk); if(!o) return; st.models.push({g:"",name:o.name,cid:o.id,qty:o.pcs?String(o.pcs):"",price:"",sale:"",start:"",end:"",fixed:0,joint:"",done:"",stage:0,stageDate:st.today||"",cutEnd:o.date||st.today||"",hist:{0:o.date||st.today||""}}); save(); mEdit=st.models.length-1; go("models"); });
   view.querySelectorAll("[data-oa]").forEach(b=>b.onclick=()=>go(b.dataset.oa));
 }
+{ const f=vModels; vModels=function(){ f(); view.innerHTML=`<style>
+.vmod .stg{flex-wrap:nowrap!important;overflow-x:auto;padding-bottom:4px}.vmod .stg .sc{flex:none;white-space:nowrap}
+.vmod .kts{grid-template-columns:repeat(4,1fr)!important;gap:5px!important}.vmod .kts>div:nth-child(5){display:none}
+.vmod .kts>div{padding:6px 3px!important;text-align:center;min-width:0}.vmod .kts small{font-size:10px!important;display:block;line-height:1.2}.vmod .kts b{font-size:14px!important}
+.vmod .orow{padding:8px 10px!important;margin:6px 0!important}.vmod .oh{font-size:13px}.vmod .od{font-size:12px;gap:3px 8px!important}
+.vmod .vgh{font-weight:700;margin:14px 0 4px;padding:5px 8px;background:var(--line);border-radius:6px;display:flex;justify-content:space-between;font-size:13px}
+</style><div class="vmod">`+view.innerHTML+"</div>"; }; }
 function renderTab(t){ try{ if(!(VM&&VM.on)&&(costSync()+archVals()+invSync()+lateSync())) save(); }catch(e){} const fn=({missing:vMissing,home:vHome,today:vToday,track:vTrack,forecast:vForecast,workers:vWorkers,groups:vGroups,models:vModels,costs:vCosts,forms:vForms,report:vReport,cmp:vCompare,menu:vMenu,quick:vQuick,qtask:vQTask,charts:vCharts,ocost:vOCost,profit:vProfit,invoice:vInvoice,stock:vStock,cutting:vCut,ord:vOrd})[t];
   const R0=VM.real||st, k=VT.has(t)?VK[t]:null;
   if(k&&R0.arch&&R0.arch[k]){ if(!(VM.on&&VM.on.t===t&&VM.on.k===k)){ if(VM.on) vmExit(); vmEnter(t,k); } } else if(VM.on) vmExit();
