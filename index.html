@@ -2002,16 +2002,18 @@ function vForecast(){
     <div class="note" style="margin-top:6px">الزمن ${fa(Math.round(tp))}%</div><div class="pbar"><i style="width:${tp}%"></i></div>
     <div class="note">الإنجاز المتوقع ${fa(pp)}%${!r.fin&&r.done?` · المنجز ${fa(r.done)} قطعة`:(!r.fin?` · ≈ ${fa(Math.round(r.q*pp/100))} قطعة`:"")}</div><div class="pbar"><i class="${late&&pp<100?"bad":""}" style="width:${pp}%"></i></div>
     <div class="note">${r.fin||r.sp===null?"":"التكلفة المتوقعة "+fa(r.full,2)+" د/قطعة"}${pf}</div></details>`; };
-  const ALB=(()=>{ const rows=[]; R.M.forEach(r=>{ const end=r.fin?r.b:(r.plan||(r.fc&&r.fc.end)||null); if(!end) return;
-      if(r.fin){ const ago=Math.round((TD-end)/DAY); if(ago>=0&&ago<=2) rows.push({lv:3,r,t:ago===0?"انتهت اليوم":ago===1?"انتهت أمس":"انتهت منذ يومين",end}); return; }
-      if(end<TD) rows.push({lv:0,r,t:"متأخرة "+fa(Math.round((TD-end)/DAY))+" يوم عن التوقع",end,k:(TD-end)});
-      else if(end===TD) rows.push({lv:1,r,t:"تنتهي اليوم",end});
-      else { const rem=wsum(TD+DAY,end); if(rem<=1) rows.push({lv:2,r,t:"متبقي يوم عمل واحد",end}); } });
-    { const sk=new Set(); for(let i=rows.length-1;i>=0;i--){ const k=rows[i].r.g+"|"+rows[i].r.m+"|"+rows[i].r.q+"|"+rows[i].lv; if(sk.has(k)) rows.splice(i,1); else sk.add(k); } }
-    if(!rows.length) return '<div class="note" style="margin:0 0 10px">✅ لا توجد مجموعة تقترب من موعد انتهائها.</div>';
-    rows.sort((a,b)=>a.lv-b.lv||(b.k||0)-(a.k||0));
-    const col=lv=>lv===0?"#9b1c1c":lv===1?"#b45309":lv===2?"#a16207":"#166534", bg=lv=>lv===0?"#fde8e8":lv===1?"#fdeccf":lv===2?"#fef3c7":"#dcfce7";
-    return `<div class="card" style="padding:8px 10px;margin:0 0 10px;border-inline-start:4px solid ${col(rows[0].lv)}"><b>🔔 تنبيهات الانتهاء (${fa(rows.length)})</b>`+rows.map(x=>`<button type="button" data-fg="${x.r.g}" style="display:flex;width:100%;justify-content:space-between;align-items:center;gap:8px;text-align:start;background:${bg(x.lv)};border:0;border-radius:8px;padding:7px 9px;margin-top:6px;color:inherit;font:inherit;cursor:pointer"><span style="min-width:0"><b>م${x.r.g}${GN(x.r.g)?" "+esc(GN(x.r.g)):""}</b> · ${esc(x.r.m)}<br><small style="color:${col(x.lv)}">${x.t} · ${dm(x.end)}</small></span><span style="white-space:nowrap">${fa(x.r.q)} ق</span></button>`).join("")+`</div>`; })();
+  const ALB=(()=>{ const rows=[];
+    gs.forEach(g=>{ if(!((R.AVg[g]||0)>0)) return; const op=R.M.filter(r=>r.g===g&&!r.fin); const nm=GN(g)?" "+esc(GN(g)):"";
+      if(!op.length){ rows.push({lv:1,g,nm,t:"بلا طلبية في الإنتاج",sub:"المجموعة فارغة"}); return; }
+      const ends=op.map(r=>({r,e:r.plan||(r.fc&&r.fc.end)||null})).filter(x=>x.e);
+      const late=ends.filter(x=>x.e<TD).sort((x,y)=>x.e-y.e);
+      if(late.length){ const x=late[0]; rows.push({lv:0,g,nm,t:"متأخرة "+fa(Math.round((TD-x.e)/DAY))+" يوم عن التوقع",sub:esc(x.r.m)+" · كان "+dm(x.e)+(late.length>1?" (+"+(late.length-1)+" أخرى)":""),k:TD-x.e}); return; }
+      if(!ends.length) return; const last=ends.reduce((m,x)=>x.e>m.e?x:m,ends[0]); const rem=last.e===TD?0:wsum(TD+DAY,last.e);
+      if(rem<=1) rows.push({lv:2,g,nm,t:last.e===TD?"تنتهي اليوم":"باقي لها يوم عمل واحد",sub:esc(last.r.m)+" · "+dm(last.e)+(op.length>1?" (آخر طلبية)":"")}); });
+    if(!rows.length) return '<div class="note" style="margin:0 0 10px">✅ لا مجموعة متأخرة أو فارغة أو قاربت على الانتهاء.</div>';
+    rows.sort((a,b)=>a.lv-b.lv||(b.k||0)-(a.k||0)||a.g-b.g);
+    const col=lv=>lv===0?"#9b1c1c":lv===1?"#1d4e89":"#b45309", bg=lv=>lv===0?"#fde8e8":lv===1?"#e3eefb":"#fdeccf";
+    return `<div class="card" style="padding:8px 10px;margin:0 0 10px;border-inline-start:4px solid ${col(rows[0].lv)}"><b>🔔 تنبيهات المجموعات (${fa(rows.length)})</b>`+rows.map(x=>`<button type="button" data-fg="${x.g}" style="display:block;width:100%;text-align:start;background:${bg(x.lv)};border:0;border-radius:8px;padding:7px 9px;margin-top:6px;color:inherit;font:inherit;cursor:pointer"><b>م${x.g}${x.nm}</b> <span style="color:${col(x.lv)};font-weight:700">· ${x.t}</span>${x.sub?`<br><small>${x.sub}</small>`:""}</button>`).join("")+`</div>`; })();
   view.innerHTML=ALB+`<div class="stg noprint" style="margin:0 0 6px">${chips}</div><div class="stg noprint" style="margin:0 0 10px"><button class="sc ${fcSt==="open"?"c":""}" data-fs="open">غير المنتهية فقط</button><button class="sc ${fcSt==="all"?"c":""}" data-fs="all">الكل (مع المنتهية)</button></div>`+(L.length?`<div class="kts"><div class="kt"><b>${fa(op.length)}</b><small>طلبيات جارية</small></div><div class="kt"><b>${fa(tq)}</b><small>قطعة</small></div><div class="kt"><b>${fa(tm)} د</b><small>مبلغ المجموعة</small></div><div class="kt"><b>${fa(av,1)}</b><small>متوسط العمال</small></div></div>${lastEnd?`<div class="note">آخر طلبية متوقع أن تنتهي: <b>${dm(lastEnd)}</b></div>`:""}`+L.map(card).join(""):'<div class="note">لا توجد طلبيات لهذه المجموعة.</div>')+`<div class="note" style="margin-top:8px">التاريخ المتوقع يعتمد على عدد العمال × الهدف اليومي (${fa(st.target)}) وترتيب الطلبيات في المجموعة؛ ويصحَّح بإدخال "المنجز" أو "التاريخ المخطط".</div>`;
   view.oninput=null; view.onchange=null; view.onclick=e=>{ const b=e.target.closest("[data-fg]"); if(b){ fcSel=b.dataset.fg; vForecast(); } const s=e.target.closest("[data-fs]"); if(s){ fcSt=s.dataset.fs; vForecast(); } };
 }
