@@ -87,7 +87,7 @@ table.g input:focus{outline:2px solid var(--gold);outline-offset:-2px}
 .ft th{background:#E6E8EC;font-size:7pt}.ft th.sg,.ft td.sg{background:#B9BCC3}.ft th.sm{font-size:5.5pt}.ft th.wl{font-weight:400}
 .ft tr.rw td{height:12.6pt}.ft.gtb tr.rw td{height:10.8pt}.ft.gtb{margin-top:6px}
 .ft tr.tt td{background:#E6E8EC;font-weight:700}.ft td.lt{background:#E6E8EC}.ft td.l{text-align:left;padding-left:3px}.ft td.b{font-weight:700}
-.sheet.hrs .ft tr.rw td{height:17.5pt;font-size:9.5pt}.sheet.hrs .ft th{font-size:8pt}.sheet.hrs .ft th.wl{font-size:6.5pt}.sheet.hrs .ft td.l{font-size:10pt}.sheet.hrs .shh b{font-size:15pt}.sheet.hrs .shs,.sheet.grp .shs{font-size:8.5pt;margin-bottom:7px}.sheet.grp .shh b{font-size:15pt}.sheet.grp .ft tr.rw td{height:30pt;font-size:11pt}.sheet.grp .ft th{font-size:8.5pt;height:22pt}.sheet.grp .ft th.sm{font-size:6.5pt}.sheet.grp .ft.gtb{margin-top:0;}.sheet.hrs .ft td.sg,.sheet.grp .ft td.sg{background:#C9CCD2}.ft.ord tr.rw td{height:21pt}.ft.ord tr.oh th{height:28pt;font-size:7.5pt}
+.sheet.big .ft tr.rw td{height:27pt;font-size:15pt;font-weight:700;border:1pt solid #000}.sheet.big .ft th{font-size:9pt;border:1pt solid #000}.sheet.big .ft th small{font-size:6.5pt;font-weight:400}.sheet.big .ft td.l{font-size:11pt;font-weight:600}.sheet.big .shs{font-size:8.5pt}.sheet.hrs .ft tr.rw td{height:17.5pt;font-size:9.5pt}.sheet.hrs .ft th{font-size:8pt}.sheet.hrs .ft th.wl{font-size:6.5pt}.sheet.hrs .ft td.l{font-size:10pt}.sheet.hrs .shh b{font-size:15pt}.sheet.hrs .shs,.sheet.grp .shs{font-size:8.5pt;margin-bottom:7px}.sheet.grp .shh b{font-size:15pt}.sheet.grp .ft tr.rw td{height:30pt;font-size:11pt}.sheet.grp .ft th{font-size:8.5pt;height:22pt}.sheet.grp .ft th.sm{font-size:6.5pt}.sheet.grp .ft.gtb{margin-top:0;}.sheet.hrs .ft td.sg,.sheet.grp .ft td.sg{background:#C9CCD2}.ft.ord tr.rw td{height:21pt}.ft.ord tr.oh th{height:28pt;font-size:7.5pt}
 .ft td.dt{color:#999;font-size:8pt}.ft td.dt i{font-style:normal;margin:0 8pt}.ft td.dt.ink{color:#0d0da6;font-size:8.5pt}
 .ink{color:#0d0da6;font-style:italic;font-size:8pt}
 .sheet .boxes{display:flex;gap:6px;margin:8px auto 0;width:max-content;max-width:100%;align-items:stretch}
@@ -986,7 +986,7 @@ function aiCtx(){ if(aiK&&st.arch&&st.arch[aiK]){ const a=st.arch[aiK], p=aiK.sp
   return {arch:null,y:st.year,m:st.month,N:nD(),W:st.workers.filter(w=>String(w.name||"").trim()),groups:st.groups,heads:st.heads}; }
 const aiWorkers=()=>aiCtx().W;
 function aiPrompt(){ const cx=aiCtx(), N=cx.N, W=cx.W;
-  return `This is a photo of a HANDWRITTEN factory sheet (landscape): either "FICHE DES HEURES (OUVRIERS)" (workers hours table), or "FICHE DES GROUPES" (EFFECTIF PAR GROUPE table), or an older sheet containing both. Read only the table(s) that appear in the photo; return an empty list for the one that does not appear. Sheet for ${MONTHS_FR[cx.m-1]} ${cx.y} (${N} days).
+  return `This is a photo of a HANDWRITTEN factory sheet (landscape): either "FICHE DES HEURES (OUVRIERS)" (workers hours table), or "FICHE DES GROUPES" (EFFECTIF PAR GROUPE table), or an older sheet containing both. Read only the table(s) that appear in the photo; return an empty list for the one that does not appear. Sheet for ${MONTHS_FR[cx.m-1]} ${cx.y} (${N} days). The sheet may be a LARGE-FORMAT half page showing only some days (e.g. 1-16 or 17-${N}): always use the day numbers PRINTED in the column headers, and return only the cells visible.
 HOURS TABLE: one row per worker, numbered N° 1..${W.length}. Printed names: ${W.map((w,i)=>(i+1)+"="+w.name).join(", ")}. Columns = days 1..${N} (grouped in weeks; ignore the per-week "Avance" columns and the Total columns). Cell = hours worked (digits; half hour as 7.5). "A" or "X" = absent. Empty cell = nothing written. Grey cells are Sundays (normally empty).
 GROUPS TABLE "EFFECTIF PAR GROUPE": rows G1..G10, columns days 1..${N}: number of workers present that day; "X" = group did not work/absent; empty = nothing written.
 If a cell is crossed out and a correction is written in the CORRECTIONS box (worker, day, right value), use the corrected value and mention it in "unclear".
@@ -1560,14 +1560,14 @@ const dd2=n=>String(n).padStart(2,"0");
 const hx=v=>String(v??"").replace(".",",");
 function vForms(){
   const claude_=!!window.claude;
-  view.innerHTML=`<div class="bar noprint pv"><button class="btn ${fSheet==="workers"?"":"alt"}" data-fs="workers">⏱ فيشة الساعات</button><button class="btn ${fSheet==="groups"?"":"alt"}" data-fs="groups">👥 فيشة المجموعات</button><button class="btn ${fSheet==="orders"?"":"alt"}" data-fs="orders">فيش الطلبيات</button><span class="note">|</span><button class="btn ${fMode==="blank"?"":"alt"}" data-fm="blank">فارغ</button><button class="btn ${fMode==="filled"?"":"alt"}" data-fm="filled">مملوء بالبيانات</button><span class="note">|</span><button class="btn alt" data-pv="fit">ملاءمة العرض</button><button class="btn alt" data-pv="1">100%</button>${fSheet!=="orders"?'<button class="btn gold" id="fread">📷 قراءة فيشة مكتوبة</button>':""}${pdfBtns("f")}</div>
+  view.innerHTML=`<div class="bar noprint pv"><button class="btn ${fSheet==="workers"?"":"alt"}" data-fs="workers">⏱ فيشة الساعات</button><button class="btn ${fSheet==="big"?"":"alt"}" data-fs="big">⏱ الساعات (كبيرة وواضحة)</button><button class="btn ${fSheet==="groups"?"":"alt"}" data-fs="groups">👥 فيشة المجموعات</button><button class="btn ${fSheet==="orders"?"":"alt"}" data-fs="orders">فيش الطلبيات</button><span class="note">|</span><button class="btn ${fMode==="blank"?"":"alt"}" data-fm="blank">فارغ</button><button class="btn ${fMode==="filled"?"":"alt"}" data-fm="filled">مملوء بالبيانات</button><span class="note">|</span><button class="btn alt" data-pv="fit">ملاءمة العرض</button><button class="btn alt" data-pv="1">100%</button>${fSheet!=="orders"?'<button class="btn gold" id="fread">📷 قراءة فيشة مكتوبة</button>':""}${pdfBtns("f")}</div>
   <div class="note noprint">الفارغ: فارغ تماماً (بلا أسماء ولا أجور ولا موديلات) ليُملأ باليد. المملوء: يُعبَّأ آلياً من بياناتك الحالية.</div>
-  <div id="forms"><style id="pgsz">@page{size:A4 ${fSheet==="orders"?"portrait":"landscape"};margin:0}</style>${fSheet==="workers"?sheetWorkers(fMode==="filled"):fSheet==="groups"?sheetGroups(fMode==="filled"):sheetOrders(fMode==="filled")}</div>`;
+  <div id="forms"><style id="pgsz">@page{size:A4 ${fSheet==="orders"?"portrait":"landscape"};margin:0}</style>${fSheet==="workers"?sheetWorkers(fMode==="filled"):fSheet==="big"?sheetWorkersBig(fMode==="filled"):fSheet==="groups"?sheetGroups(fMode==="filled"):sheetOrders(fMode==="filled")}</div>`;
   view.oninput=null;
   view.onclick=e=>{ const d=e.target.dataset;
     if(d.fs){ fSheet=d.fs; vForms(); } if(d.fm){ fMode=d.fm; vForms(); } if(d.pv){ zoomMode=d.pv; fitForm(); }
     if(e.target.id==="fprn") window.print();
-    const fo=fSheet==="orders"?"p":"l", fn=fSheet==="workers"?"فيشة_الساعات.pdf":fSheet==="groups"?"فيشة_المجموعات.pdf":"فيش_الطلبيات.pdf"; if(e.target.id==="fpdf") exportPdf(e.target,"#forms .sheet",fo,fn); if(e.target.id==="fshare") sharePdf(e.target,"#forms .sheet",fo,fn); };
+    const fo=fSheet==="orders"?"p":"l", fn=fSheet==="big"?"فيشة_الساعات_كبيرة.pdf":fSheet==="workers"?"فيشة_الساعات.pdf":fSheet==="groups"?"فيشة_المجموعات.pdf":"فيش_الطلبيات.pdf"; if(e.target.id==="fpdf") exportPdf(e.target,"#forms .sheet",fo,fn); if(e.target.id==="fshare") sharePdf(e.target,"#forms .sheet",fo,fn); };
   fitForm();
 }
 function fitForm(){ const r=document.getElementById("forms"); if(!r) return; const PX=fSheet==="orders"?794:1123; const w=Math.min(document.documentElement.clientWidth-24,1300); r.style.zoom=zoomMode==="fit"?Math.min(1,w/PX):1; }
@@ -1591,6 +1591,24 @@ function sheetWorkers(filled){
   h+=`<div class="boxes"><div class="bx b1"><b>INSTRUCTIONS D'ANALYSE (pour Claude) - Fiche Ouvriers</b><p>1. Recopier d'abord le tableau lu sur la photo. Chiffre, lettre ou nom illisible, rature ou surcharge : poser la question, ne pas deviner.<br>2. A ou X = absent (0 h). Case vide = 0 h. Dimanches en gris = pas de travail. Demi-heures : 7,5.<br>3. Par ouvrier : heures, total heures, prix/h (deja ecrit), Brut = heures x prix, avances, Net = Brut - avances ; ligne TOTAL.<br>4. Classements : par heures et par Net (ex aequo = meme rang).<br>5. Alertes : heures un dimanche ; plus de 12 h par jour ; avances &gt; Brut ; Total heures different de la somme des jours ; jours absents.<br>6. Effectif par groupe : sert au calcul Jours x Ouvriers (samedi 0,5, dimanche 0).<br>7. Charges fixes : repartir sur Jours x Ouvriers (cout complet par piece). Sortie : PDF en francais, reponses courtes.</p></div>
   <div class="bx b3"><b>CORRECTIONS / REMARQUES</b><p>Si une case est corrigee, ne pas ecraser : barrer et ecrire ici (ouvrier, jour, bonne valeur).</p></div></div></div>`;
   return h;
+}
+
+function sheetWorkersBig(filled){
+  const N=nD(), W=filled?st.workers.filter(w=>String(w.name||"").trim()):[]; const nr=Math.max(18,W.length>18?W.length:18);
+  const halves=[[1,16],[17,N]]; let out="";
+  halves.forEach(([a,b],pi)=>{ const days=[]; for(let d=a;d<=b;d++) days.push(d);
+    const cg=`<colgroup><col style="width:22pt"><col style="width:112pt"><col style="width:32pt">${days.map(()=>'<col style="width:34pt">').join("")}<col style="width:44pt">${pi?'<col style="width:44pt">':""}</colgroup>`;
+    let h=`<div class="sheet land hrs big"><div class="shh"><b>FICHE DES HEURES - ${MONTHS_FR[st.month-1].toUpperCase()} ${st.year} - Page ${pi+1}/2 (jours ${a}-${b})</b><span>Atelier / Groupe : ____________________</span></div>
+    <div class="shs">UN CHIFFRE PAR CASE, bien separe, stylo NOIR. Ecrire : <b>0</b> sans barre · <b>1</b> un seul trait · <b>7</b> sans barre au milieu · <b>4</b> ferme. Demi-heure : 7,5. Absent = A. Cases grises = dimanche.</div>
+    <table class="ft">${cg}<tr><th>N°</th><th>Nom de l'ouvrier</th><th>Prix/h</th>${days.map(d=>`<th class="${isSun(d)?"sg":""}">${d}<br><small>${wdl(d)}</small></th>`).join("")}<th>Total<br>page</th>${pi?"<th>Avance<br>(DH)</th>":""}</tr>`;
+    for(let r=0;r<nr;r++){ const w=W[r]; let tot=0;
+      h+=`<tr class="rw"><td>${r+1}</td><td class="ink l">${w?esc(w.name):""}</td><td class="ink">${w?esc(hx(w.rate)):""}</td>`;
+      days.forEach(d=>{ let v=""; if(filled&&w){ const x=String((w.hours||{})[d]??"").trim(); if(x!==""){ v=isAbs(x)?"A":hx(x); const n=num(x); if(n) tot+=n; } } h+=`<td class="ink ${isSun(d)?"sg":""}">${esc(v)}</td>`; });
+      const adv=filled&&w?(num(w.advance)||0):0;
+      h+=`<td class="ink b">${filled&&w?hx(tot):""}</td>${pi?`<td class="ink b">${filled&&w&&adv?adv:""}</td>`:""}</tr>`; }
+    h+=`</table><div class="shs" style="margin-top:6px">CORRECTIONS : si une case est corrigee, barrer et ecrire ici (ouvrier, jour, bonne valeur) : ______________________________________________</div></div>`;
+    out+=h; });
+  return out;
 }
 function sheetGroups(filled){
   const N=nD(), weeks=[]; for(let a=1;a<=N;a+=7) weeks.push([a,Math.min(a+6,N)]);
