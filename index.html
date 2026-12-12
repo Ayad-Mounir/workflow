@@ -2441,8 +2441,8 @@ mpCard=function(){
   const chip=k=>{ const p=k.split("-"); return `<button class="sc ${mpK===k?"c":""}" data-mpk="${k}">${k===cur?"● ":""}${MONTHS[+p[1]-1]} ${p[0]}</button>`; };
   const tile=(ic,l,v,u,d)=>`<div class="mpt"><div class="mpl">${ic} ${l}</div><div class="mpv"><bdi dir="ltr">${v}</bdi> <small>${u}</small></div>${d||""}</div>`;
   const neg=a.net<0;
-  const hero=`<div class="mph">${tile("🧵","القطع المنتَجة",f(a.q),"قطعة",dl(a.q,b&&b.q))}${tile("💰","ثمن البيع",f(a.sl),"د",dl(a.sl,b&&b.sl))}${tile("⏱","ساعات العمل",fa(a.h,1),"س",dl(a.h,b&&b.h))}${tile("📉","التكاليف",f(a.cost),"د",dl(a.cost,b&&b.cost,1))}</div>
-   <div class="mpn ${neg?"r":"g"}"><span>النتيجة التقريبية <small>(ثمن البيع − ثمن المجموعات − أجور الساعات − أجور الشهر − المصاريف)</small></span><b><bdi dir="ltr">${neg?"−":""}${f(Math.abs(a.net))}</bdi> د</b></div>`;
+  const hero=`<div class="mph">${tile("🧵","القطع المنتَجة",f(a.q),"قطعة",dl(a.q,b&&b.q))}${tile("💰","ثمن الإنتاج",f(a.sl),"د",dl(a.sl,b&&b.sl))}${tile("⏱","ساعات العمل",fa(a.h,1),"س",dl(a.h,b&&b.h))}${tile("📉","التكاليف",f(a.cost),"د",dl(a.cost,b&&b.cost,1))}</div>
+   <div class="mpn ${neg?"r":"g"}"><span>النتيجة التقريبية <small>(ثمن الإنتاج − ثمن المجموعات − أجور الساعات − أجور الشهر − المصاريف)</small></span><b><bdi dir="ltr">${neg?"−":""}${f(Math.abs(a.net))}</bdi> د</b></div>`;
   const key={C:[a.h,b&&b.h,0],G:[a.v,b&&b.v,0],E:[a.ex,b&&b.ex,1],M:[a.mw,b&&b.mw,1]}, ic={C:"⏱",G:"👥",E:"🧾",M:"💼"};
   return `<div class="card mpcard" id="mpc"><div class="mpTop"><b>📅 أداء الشهر</b><small>${D.lbl}</small></div>
   <div class="stg mpm">${ks.map(chip).join("")}</div>
