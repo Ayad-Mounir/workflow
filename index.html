@@ -1240,6 +1240,7 @@ async function aiTest(){ const c=aiCfg(); if(!c.key) return alert("أدخل ال
   }catch(e){ out.push("❌ فشل: "+e.message); }
   if(btn){ btn.disabled=false; btn.textContent="🔌 اختبار المفتاح والنموذج"; } alert(out.join("\n")); }
 document.addEventListener("click",e=>{ if(e.target&&e.target.id==="aitest") aiTest(); });
+try{ if(navigator.storage&&navigator.storage.persist){ navigator.storage.persisted().then(p=>{ if(p){ window.__PERSIST=true; return; } return navigator.storage.persist().then(r=>{ window.__PERSIST=!!r; }); }).catch(()=>{ window.__PERSIST=false; }); } else window.__PERSIST=false; }catch(e){ window.__PERSIST=false; }
 
 (function(){ if(window.__HXI) return; window.__HXI=1; try{ const st=document.createElement("style"); st.textContent='.vsx{background:var(--card);border:1px solid var(--line);border-radius:12px;margin:10px 0;overflow:hidden}.vsh{padding:12px;cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:8px;font-weight:700;-webkit-tap-highlight-color:transparent}.vsh::before{content:"▾";margin-inline-end:8px;color:var(--mut)}.vsx.cl .vsh::before{content:"◂"}.vsx.cl .vsb{display:none}.vsh .n{font-weight:400;font-size:12px;color:var(--mut);margin-inline-start:auto}'; document.head.appendChild(st); }catch(e){}
   document.addEventListener("click",function(e){ const h=e.target.closest&&e.target.closest(".vsh"); if(!h) return; const s=h.parentElement; const c=s.classList.toggle("cl"); (window.__SX=window.__SX||{})[s.dataset.sx]=c; });
@@ -1905,7 +1906,7 @@ const GS_CODE=k=>`function doPost(e){
   return ContentService.createTextOutput("ok");
 }`;
 function bkCfgCard(){ const c=bkCfg(), L=bkLog(), h=bkHours(), f=t=>new Date(t).toLocaleString("fr-FR");
-  return `<div class="card" id="bkcfg"><b>📤 النسخ الاحتياطي التلقائي</b><div class="note">${h===null?"لم تُرسل نسخة بعد.":"آخر نسخة ناجحة منذ "+(h<1?"أقل من ساعة":h<48?fa(Math.floor(h))+" ساعة":fa(Math.floor(h/24))+" يوم")+"."} يُذكّرك النظام عند الفتح إذا مرّت 12 ساعة.</div>
+  return `<div class="card" id="bkcfg"><b>📤 النسخ الاحتياطي التلقائي</b><div class="note">${h===null?"لم تُرسل نسخة بعد.":"آخر نسخة ناجحة منذ "+(h<1?"أقل من ساعة":h<48?fa(Math.floor(h))+" ساعة":fa(Math.floor(h/24))+" يوم")+"."}<br>🔒 تخزين البيانات: ${window.__PERSIST===true?"محمي ✅":window.__PERSIST===false?"غير محمي ⚠️ — ثبّت التطبيق على الشاشة الرئيسية":"جارٍ الفحص…"}<br> يُذكّرك النظام عند الفتح إذا مرّت 12 ساعة.</div>
   <label class="wn" style="padding:6px 0"><span><input type="checkbox" data-bk="auto" ${c.auto?"checked":""}> إرسال تلقائي عند فتح النظام (إذا مرّت 12 ساعة)</span></label>
   <details ${c.tg.on?"open":""} style="margin:6px 0"><summary><b>تلغرام</b> ${c.tg.on&&c.tg.token&&c.tg.chat?'<span class="bdg ok">مفعّل</span>':'<span class="bdg">متوقف</span>'}</summary>
     <label style="display:block;margin:8px 0">رمز البوت (من @BotFather)<input style="width:100%;display:block;margin-top:3px" dir="ltr" data-bk="tgtoken" value="${esc(c.tg.token)}" placeholder="123456:ABC..."></label>
