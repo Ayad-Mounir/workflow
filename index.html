@@ -1154,7 +1154,7 @@ function vInvoice(){
   const {cards:icards}=ocCards(), inn=v=>String(v==null?"":v).trim().toLowerCase();
   const okey=x=>{ const m=x.m, c=icards.find(z=>(m.uid&&z.mid===m.uid)||(m.cid&&z.id===m.cid)); return c?("c:"+c.id):("n:"+inn(m.name)+"|"+x.q); };
   const mkOrd=L=>{ const by=new Map(); L.forEach(x=>{ const k=okey(x); if(!by.has(k)) by.set(k,{k,ms:[]}); by.get(k).ms.push(x); }); return [...by.values()].map(o=>({...o,name:o.ms[0].m.name,gs:[...new Set(o.ms.map(x=>String(x.m.g)))].sort((a,b)=>a-b),q:Math.max(...o.ms.map(x=>x.q)),gp:o.ms.reduce((a,x)=>a+x.gp,0),sale:o.ms.reduce((a,x)=>a+x.sale,0),fin:o.ms.every(x=>x.fin),dl:o.ms.every(x=>x.m.stage!==""&&Number(x.m.stage)===6),iv:o.ms.every(x=>!x.fr)})); };
-  const ordsAll=mkOrd(rowsU), ords=ordsAll.filter(o=>iG==="all"||o.gs.includes(iG)).sort((a,b)=>(a.iv-b.iv)||(b.fin-a.fin)||a.ms[0].i-b.ms[0].i);
+  const ordsAll=mkOrd(rowsU), ords=ordsAll.filter(o=>iG==="all"||o.gs.includes(iG)).sort((a,b)=>(a.iv-b.iv)||(b.fin-a.fin)||String(b.ms.map(x=>x.m.start||"").sort().slice(-1)[0]||"").localeCompare(String(a.ms.map(x=>x.m.start||"").sort().slice(-1)[0]||""))||a.ms[0].i-b.ms[0].i);
   [...iSel].forEach(u=>{ if(!rowsAll.some(x=>x.m.uid===u)) iSel.delete(u); });
   const sel=rowsAll.filter(x=>iSel.has(x.m.uid)), sale=sel.reduce((s,x)=>s+x.sale,0), gp=sel.reduce((s,x)=>s+x.gp,0);
   const wh=0, wm=0, fx=0, paid=gp, res=sale-gp;
@@ -1212,10 +1212,11 @@ function vMissing(){ const {items:it0,pn}=missList(), cnt={}; it0.forEach(x=>x.a
   view.oninput=null; view.onchange=null; view.onclick=e=>{ const mb=e.target.closest("[data-mr]"); if(mb){ mrF=mb.dataset.mr; return vMissing(); } const r=e.target.closest("[data-edit2],[data-go2]"); if(!r) return; if(r.dataset.go2) return go(r.dataset.go2); mEdit=+r.dataset.edit2; go("models"); }; }
 { const f=vMissing; vMissing=function(){ f(); decor("missing"); }; }
 
+const tkNew=x=>{ if(x.r.pend) return Date.parse(x.r.pend.date)||0; const m=st.models[x.r.i]||{}; return Date.parse(m.start)||0; };
 const tkKey=x=>{ if(x.r.pend||x.r.cut) return 0; const k=x.si.k, m=st.models[x.r.i]||{}; return (k===6&&(m.inv||m.payBy))?7:k; };
 const TK_SEC=[[0,"التقطيع"],[1,"المجموعة (الخياطة)"],[2,"النضافة"],[3,"سبيسيال"],[4,"بلانشا"],[5,"لومبلاج"],[6,"📦 مسلَّم · لم يُفوتر"],[7,"💰 مفوتر"]];
 function tkSecs(all,row){ if(!window.__tOpen) window.__tOpen=new Set([5,4,3,2,1,0]); if(!all.length) return '<div class="note">لا موديلات.</div>';
-  return TK_SEC.map(([k,l])=>{ const L=all.filter(x=>tkKey(x)===k).sort((a,b)=>(b.si.days||0)-(a.si.days||0)); if(!L.length) return ""; const q=L.reduce((t,x)=>t+(+x.r.q||0),0);
+  return TK_SEC.map(([k,l])=>{ const L=all.filter(x=>tkKey(x)===k).sort((a,b)=>(tkNew(b)-tkNew(a))||(a.si.days||0)-(b.si.days||0)); if(!L.length) return ""; const q=L.reduce((t,x)=>t+(+x.r.q||0),0);
     return `<section class="vsx ${CLX("t"+k,k)}" id="tsec${k}" data-sx="t${k}"><div class="vsh"><b>${l}</b><span class="n">${L.length} · ${fa(q)} قطعة</span></div><div class="vsb" style="padding:0 8px 4px">${L.map(row).join("")}</div></section>`; }).join(""); }
 { const f=vTrack; vTrack=function(){ trkF="all"; f(); const _oc=view.onclick; view.onclick=e=>{ const j=e.target.closest&&e.target.closest("[data-tj]"); if(j){ const k=+j.dataset.tj; JMP("tsec"+k,"t"+k); return; } if(e.target.closest&&e.target.closest(".vsh")) return; _oc&&_oc(e); }; }; }
 
@@ -1256,7 +1257,7 @@ function vOrd(){
   const E=esc, fq=n=>fa(n), q=oQ.trim().toLowerCase();
   try{ trkSync(); }catch(e){}
   const PN=trkPend(); const lines=[];
-  allM(R).forEach(r=>{ const m=st.models[r.i]||{}; const si=stageInfo(r,R); const k=si.k; const inv=!!(m.inv||m.payBy); lines.push({i:r.i,name:r.m,g:r.g,q:+r.q||0,k,sec:(k===6&&inv)?7:k,days:si.days,inv}); });
+  allM(R).forEach(r=>{ const m=st.models[r.i]||{}; const si=stageInfo(r,R); const k=si.k; const inv=!!(m.inv||m.payBy); lines.push({i:r.i,name:r.m,g:r.g,q:+r.q||0,k,sec:(k===6&&inv)?7:k,days:si.days,inv,start:m.start||""}); });
   const gl=[...new Set(lines.map(l=>String(l.g)).filter(Boolean))].sort((a,b)=>a-b);
   const orphOk=PN.filter(c=>oG==="all"&&(!q||String(c.name||"").toLowerCase().includes(q)));
   const ok=l=>(oG==="all"||String(l.g)===oG)&&(!q||(l.name+" g"+l.g).toLowerCase().includes(q));
@@ -1268,7 +1269,7 @@ function vOrd(){
   <div class="stg" style="margin:0 0 6px"><button class="sc ${oG==="all"?"c":""}" data-og="all">كل المجموعات</button>${gl.map(g=>`<button class="sc ${oG===g?"c":""}" data-og="${g}">G${g}</button>`).join("")}</div>
   <div class="stg" style="margin:0 0 10px">${O_SEC.map(([k,l])=>`<button class="sc" data-oj="${k}">${l.replace(/^[^\s]+ (?=\S)/,"")} ${cnt(k)}</button>`).join("")}</div>`;
   O_SEC.forEach(([k,lab])=>{
-    const L=by(k).sort((a,b)=>String(a.name).localeCompare(String(b.name))), n=cnt(k);
+    const L=by(k).sort((a,b)=>String(b.start||"").localeCompare(String(a.start||""))||String(a.name).localeCompare(String(b.name))), n=cnt(k);
     h+=`<section class="vsx ${CLX("o"+k,k)}" id="osec${k}" data-sx="o${k}"><div class="vsh"><b>${lab}</b><span class="n">${n} · ${fq(sum(k))} قطعة</span></div><div class="vsb" style="padding:0 10px 10px">`;
     if(!n) h+='<div class="note">لا شيء هنا</div>';
     L.forEach(l=>{ const nx=l.k+1, pv=l.k-1;
@@ -2004,7 +2005,7 @@ function vForecast(){
   if(fcSel!=="*"&&!gs.includes(fcSel)) fcSel=(gs.find(g=>R.M.some(r=>r.g===g&&!r.fin))||gs[0]||"");
   const wsum=(a,b)=>a>b?0:rng(a,b).reduce((s,t)=>s+dw(t),0);
   const chips=`<button class="sc ${fcSel==="*"?"c":""}" data-fg="*">كل المجموعات</button>`+gs.map(g=>{ const n=R.M.filter(r=>r.g===g&&!r.fin).length; return `<button class="sc ${g===fcSel?"c":""}" data-fg="${g}">م${g}${GN(g)?" · "+esc(GN(g)):""}${n?` (${n})`:""}</button>`; }).join("");
-  const L=R.M.filter(r=>(fcSel==="*"||r.g===fcSel)&&(fcSt==="all"||!r.fin)).sort((x,y)=>(x.fin-y.fin)||(x.a-y.a)), op=L.filter(r=>!r.fin);
+  const L=R.M.filter(r=>(fcSel==="*"||r.g===fcSel)&&(fcSt==="all"||!r.fin)).sort((x,y)=>(x.fin-y.fin)||(y.a-x.a)), op=L.filter(r=>!r.fin);
   const av=fcSel==="*"?R.AV:(R.AVg[fcSel]||0), tq=op.reduce((s,r)=>s+r.q,0), tm=op.reduce((s,r)=>s+r.q*r.p,0);
   const lastEnd=op.reduce((m,r)=>{ const e=r.plan||(r.fc&&r.fc.end); return e&&e>m?e:m; },0);
   const card=r=>{
@@ -2523,7 +2524,7 @@ function vOCost(){
   <div class="stg" style="margin:6px 0">${[["all","الكل"],["d","✅ مسلَّمة"],["p","⏳ جارية"]].map(([v,l])=>`<button class="sc ${ocS===v?"c":""}" data-ocs="${v}">${l}</button>`).join("")}</div>
   <input type="search" id="ocq" placeholder="بحث: اسم الطلبية أو المجموعة أو الحالة…" value="${esc(ocQ)}" style="width:100%;margin-bottom:8px">
   ${D.length?"":'<div class="note">لا طلبيات في هذا الشهر.</div>'}
-  ${(()=>{ const items=D.map((o,k)=>({o,k})); if(!items.length) return ""; const bad=x=>x.o.res<0||!!warn(x.o);
+  ${(()=>{ const items=D.map((o,k)=>({o,k})).sort((x,y)=>String(y.o.inf.start||"").localeCompare(String(x.o.inf.start||""))); if(!items.length) return ""; const bad=x=>x.o.res<0||!!warn(x.o);
   const SEC=[[0,"⚠ خاسرة أو ناقصة",x=>bad(x)],[1,"⏳ جارية",x=>!bad(x)&&!x.o.inf.delivered],[2,"✅ مسلَّمة",x=>!bad(x)&&x.o.inf.delivered]];
   const card=({o,k})=>{ const fp=o.tot>0?Math.round(100*o.F.tot/o.tot):0; return `<details class="orow" style="padding:8px 10px;margin-bottom:6px"><summary style="cursor:pointer;list-style:none"><div class="oh"><b>${ocT(o)}</b><span class="bdg ${o.inf.delivered?"ok":""}">${o.inf.delivered?"مسلَّمة":"جارية"}</span></div><div class="od"><span>${fa(o.q)} قطعة</span><span>بداية ${fd(o.inf.start)}</span><span>${o.inf.delivered?"تسليم "+fd(o.inf.deliv):"تسليم غير مؤكَّد"}</span><span>${fa(o.inf.days,1)} يوم عمل</span></div>${warn(o)?`<div class="note" style="color:var(--bad,#9b1c1c);margin:3px 0">${warn(o)}</div>`:""}<div class="cnum"><div><small>التكلفة (دون القماش)</small><b>${fa((o.gp+o.wh+o.wm+o.fx))} د</b><small class="pp">${fa(o.q?(o.gp+o.wh+o.wm+o.fx)/o.q:0,2)} د/قطعة</small></div><div><small>ثمن الإنتاج</small><b>${fa(o.sale)} د</b><small class="pp">${fa(o.q?o.sale/o.q:0,2)} د/قطعة</small></div><div><small>${o.res<0?"خسارة":"ربح"}</small><b style="color:${o.res<0?"var(--bad,#9b1c1c)":"var(--ok)"}">${fa(Math.abs(o.res))} د</b><small class="pp" style="color:${o.res<0?"var(--bad,#9b1c1c)":"var(--ok)"}">${fa(o.q?Math.abs(o.res)/o.q:0,2)} د/قطعة</small></div></div><div class="fbar"><i style="width:${fp}%;background:#b8860b"></i><i style="flex:1;background:#1f3a5f"></i></div><small class="note" style="margin:0">القماش خارج الربح · قيمته ${fa(o.q?o.F.tot/o.q:0,2)} د/قطعة (${fa(fp)}% من القيمة الكلية)</small></summary><div class="scroll" style="margin-top:8px">${ocTable(o).replace("<table>",'<table class="g">')}</div><div class="bar" style="margin-top:8px">${btn("ocP"+k,"🖨 PDF الطلبية")}</div></details>`; };
   return SEC.map(([kk,l,f])=>{ const L=items.filter(f); if(!L.length) return ""; return `<section class="vsx ${CLX("k"+kk,kk)}" id="ksec${kk}" data-sx="k${kk}"><div class="vsh"><b>${l}</b><span class="n">${L.length} · ${fa(L.reduce((a,x)=>a+x.o.sale,0))} د</span></div><div class="vsb" style="padding:0 8px 4px">${L.map(card).join("")}</div></section>`; }).join(""); })()}
