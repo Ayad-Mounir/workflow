@@ -176,6 +176,7 @@ table.tm tr.tt td{background:var(--bg);font-weight:700}
 .esheet{background:var(--card);width:100%;max-width:640px;max-height:90vh;overflow:auto;border-radius:16px 16px 0 0;padding:14px 14px calc(14px + env(safe-area-inset-bottom,0px))}
 .esheet .mh{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
 .esheet details.span2{grid-column:1/-1}
+.rp h2.sec{font-size:11px;color:#fff;background:#1F2A44;margin:10px 0 3px;padding:3px 8px;border-radius:3px}.rp tr.gh td{background:#E3E6EC;font-size:8.6px;color:#1F2A44}.rp tr.tot td{background:#F0F1F4;font-weight:700}
 </style><script>try{var th=localStorage.getItem("rapport-theme");if(th)document.documentElement.setAttribute("data-theme",th)}catch(e){}</script></head><body><header class="top"><div class="brand" id="brandHome" style="cursor:pointer">مسار <small id="monthLbl"></small></div><nav id="tabs"><button data-t="menu">☰ القائمة</button><button data-t="stock">المخزون</button><button data-t="models">الطلبيات</button><button data-t="today">العمال</button><button data-t="track">التتبع</button><button data-t="report">التقرير</button><button data-t="invoice">الفوترة</button><button data-t="costs">الإعدادات</button></nav></header>
 <main id="view"></main><script>/*!
  * html2canvas 1.4.1 <https://html2canvas.hertzen.com>
@@ -1989,6 +1990,30 @@ function trkSummary(all){
   const tbl=`<div class="note" style="margin:4px 0">${fa(rows.length)} موديل${avg!==null?" · متوسط المدة من البداية إلى التسليم: <b>"+fa(avg,1)+" يوم</b> ("+fa(done.length)+" مسلَّم)":""} · المجموع حسب المرحلة: ${STAGES.map((n,k)=>tot[k]?n+" "+fa(tot[k]):"").filter(Boolean).join(" · ")}</div>${list}<div class="note">الشارات الخضراء = مراحل مرّ بها · الأحمر = مرّت أكثر من ${fa(thr)} أيام في نفس المرحلة · البداية = أقدم تاريخ مسجَّل للموديل</div>`;
   return `<div class="tiles2">${tiles}</div><div class="card"><b>الجدول الشامل</b>${tbl}</div>`; }
 function trkPage(R,all){
+  const thr=stgDays(), mEnd=R.mS+R.nD*DAY, mm=x=>st.models[x.r.i]||{}, isInv=x=>!!(mm(x).inv||mm(x).payBy);
+  const dd=x=>{ const s=delivDate(mm(x)); return s&&/^\d{4}-\d{2}-\d{2}$/.test(s)?pd(s):null; };
+  const fd=t=>t==null?"—":dm(t), q=x=>pcs(x.r);
+  const dl=all.filter(x=>x.si.k===DLV), prod=all.filter(x=>x.si.k<DLV&&!x.r.pend&&!x.r.cut&&x.si.k>=1);
+  const cut=all.filter(x=>x.si.k===0), mon=dl.filter(x=>{ const t=dd(x); return t!==null&&t>=R.mS&&t<mEnd; });
+  const unInv=dl.filter(x=>!isInv(x)), monInv=mon.filter(isInv), monUn=mon.filter(x=>!isInv(x));
+  const sm=L=>L.reduce((s,x)=>s+q(x),0), gl=x=>x.r.g?"G"+x.r.g+" "+esc(GN(x.r.g)):"—";
+  const stuck=prod.filter(x=>x.si.days!==null&&x.si.days>thr).sort((a,b)=>b.si.days-a.si.days);
+  const kp=(v,l,c)=>`<div style="border-top-color:${c}"><b>${v}</b><span>${l}</span></div>`;
+  const th=(...h)=>"<tr>"+h.map(x=>`<th>${x}</th>`).join("")+"</tr>";
+  const prodRows=STAGES.slice(1,DLV).map((n,j)=>{ const k=j+1, L=prod.filter(x=>x.si.k===k).sort((a,b)=>(b.si.days||0)-(a.si.days||0)); if(!L.length) return "";
+    return `<tr class="gh"><td colspan="5" class="l"><b>${k===1?"المجموعة (الخياطة)":n}</b> — ${fa(L.length)} موديل · ${fa(sm(L))} قطعة</td></tr>`+L.map(x=>{ const late=x.si.days!==null&&x.si.days>thr; return `<tr><td class="l">${esc(x.r.m)}</td><td>${gl(x)}</td><td>${fa(q(x))}</td><td>${x.si.days!==null?fa(x.si.days)+" ي":"—"}</td><td class="${late?"pwt":""}">${late?"متأخر":"عادي"}</td></tr>`; }).join(""); }).join("");
+  const dRow=(x,inv,wa)=>{ const t=dd(x), age=t!==null?Math.max(0,Math.round((R.TODAY-t)/DAY)):null; return `<tr><td class="l">${esc(x.r.m)}</td><td>${gl(x)}</td><td>${fa(q(x))}</td><td>${fd(t)}</td><td class="${inv?"ok":"pwt"}">${wa?(age!==null?(age>0?fa(age)+" يوم":"اليوم"):"—"):(inv?"مفوتر":"غير مفوتر")}</td></tr>`; };
+  const srt=L=>L.slice().sort((a,b)=>(dd(b)||0)-(dd(a)||0));
+  const tb=(h,b,e)=>b?`<table>${h}${b}</table>`:`<div class="note" style="margin:2px 0 8px">${e}</div>`;
+  return `<div class="rp"><div style="display:flex;justify-content:space-between;align-items:flex-end;border-bottom:2px solid #1F2A44;padding-bottom:4px"><div><h1>تقرير مراحل الإنتاج</h1><div class="sub" style="margin:2px 0 0">${mLabel()} · الوضع في ${dm(R.TODAY)}</div></div></div>
+  <div class="kp" style="margin-top:8px">${kp(fa(prod.length),"قيد الإنتاج ("+fa(sm(prod))+" قطعة)","#E08A00")}${kp(fa(mon.length),"سُلِّم هذا الشهر ("+fa(sm(mon))+" قطعة)","#1B7F3B")}${kp(fa(unInv.length),"سُلِّم · غير مفوتر ("+fa(sm(unInv))+" قطعة)","#B00020")}${kp(fa(monInv.length),"مفوتر من تسليم الشهر","#1F2A44")}</div>
+  <h2 class="sec">١ — قيد الإنتاج</h2>${tb(th("الموديل","المجموعة","الكمية","مدة المرحلة","الحالة"),prodRows,"لا موديلات قيد الإنتاج.")}
+  ${cut.length?`<div class="note">في التقطيع: ${cut.map(x=>esc(x.r.m)).join(" · ")}</div>`:""}
+  <h2 class="sec">٢ — سُلِّم هذا الشهر</h2>${tb(th("الموديل","المجموعة","الكمية","تاريخ التسليم","الفوترة"),srt(mon).map(x=>dRow(x,isInv(x))).join("")+(mon.length?`<tr class="tot"><td class="l">المجموع</td><td></td><td>${fa(sm(mon))}</td><td></td><td>${fa(monInv.length)} مفوتر · ${fa(monUn.length)} غير مفوتر</td></tr>`:""),"لا تسليمات هذا الشهر.")}
+  <h2 class="sec">٣ — سُلِّم ولم يُفوتر بعد (كل الأشهر)</h2>${tb(th("الموديل","المجموعة","الكمية","تاريخ التسليم","منذ"),srt(unInv).map(x=>dRow(x,false,1)).join("")+(unInv.length?`<tr class="tot"><td class="l">المجموع</td><td></td><td>${fa(sm(unInv))}</td><td></td><td></td></tr>`:""),"كل ما سُلِّم تمت فوترته.")}
+  ${stuck.length?`<div class="al r"><b>تنبيه — موديلات متأخرة في مرحلتها (أكثر من ${fa(thr)} أيام):</b> ${stuck.map(x=>esc(x.r.m)+" ("+STAGES[x.si.k]+" "+fa(x.si.days)+" ي)").join(" · ")}</div>`:'<div class="al g"><b>لا موديلات متأخرة في مراحلها.</b></div>'}
+  </div>`; }
+function trkPageOld(R,all){
   const thr=stgDays(), tot=STAGES.map((n,k)=>{ const L=all.filter(x=>x.si.k===k), ds=L.map(x=>x.si.days).filter(d=>d!==null); return {n,k,c:L.length,p:L.reduce((s,x)=>s+pcs(x.r),0),mx:ds.length?Math.max(...ds):null}; });
   const rows=all.slice().sort((a,b)=>a.si.k-b.si.k||Number(a.r.g)-Number(b.r.g)||(b.si.days||0)-(a.si.days||0));
   const stuck=all.filter(x=>x.si.days!==null&&x.si.days>thr).sort((a,b)=>b.si.days-a.si.days);
