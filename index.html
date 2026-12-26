@@ -636,7 +636,7 @@ function compute(st){
   const hc = (g,t) => { if(!hasHC(g,t)) return 0; const v=String((st.heads[g]||{})[dnum(t)]).trim(); return isAbs(v)?0:(num(v)||0); };
 
   // ---- models
-  const M = [], EX = [], TL = [];
+  const M = [], EX = [], TL = [], CAR = [];
   /* شهر مغلق فيه فواتير: يُحسب على الطلبيات المفوترة فقط (الأجور والمصاريف تتوزع عليها)، وغير المفوترة تنتقل للشهر الحالي */
   const RT=Math.max(pd(st.today),(()=>{ try{ return pd((VM&&VM.real&&VM.real.today)||st.today); }catch(e){ return 0; } })(),Date.now()), rtD=new Date(RT), CLOSED=mE<Date.UTC(rtD.getUTCFullYear(),rtD.getUTCMonth(),1) && st.models.some(z=>z&&(z.inv||z.payBy));
   st.models.forEach((m,i)=>{
@@ -651,7 +651,7 @@ function compute(st){
         else if(kk===6){ const dd=ds?pd(ds):null; if(dd!==null&&dd>=mS){ keep=true; pe=dd; } }
         else keep=true;
         if(keep&&m.costEnd&&pd(m.costEnd)<mS) keep=false;
-        if(keep) TL.push({i, g:String(m.g), m:m.name, q, p, sp:num(m.sale), a, b, an:mS, fin:true, tail:true, fixed:0, joint:"", plan:null, done:null, wd:0, pe0:pe}); } return; }
+        if(keep) TL.push({i, g:String(m.g), m:m.name, q, p, sp:num(m.sale), a, b, an:mS, fin:true, tail:true, fixed:0, joint:"", plan:null, done:null, wd:0, pe0:pe}); } if(b!==null && b<mS && !(m.inv||m.payBy) && !TL.some(t=>t.i===i)) CAR.push({i, g:String(m.g), m:m.name, q, p, sp:num(m.sale), a, b}); return; }
     M.push({i, g:String(m.g), m:m.name, q, p, sp:num(m.sale), a, b, an:Math.max(a,mS), fin:b!==null, fixed:0, joint:(m.joint||"").trim(), plan:(m.plan&&!m.end)?pd(m.plan):null, done:num(m.done), wd:0});
   });
   const incomplete = st.models.filter(m=>!(m.g && st.groups[m.g] && num(m.qty) && num(m.price)!==null && m.start));
@@ -813,7 +813,7 @@ function compute(st){
 
   // last day with headcount
   let lastHead=null; G.forEach(g=>Object.keys(st.heads[g]||{}).forEach(d=>{ if(String(st.heads[g][d]).trim()!=="" && (lastHead===null||+d>lastHead)) lastHead=+d; }));
-  return {TL,MWL:(st.monthly||[]).filter(x=>String(x.name||"").trim()||num(x.amount)).map(x=>({n:String(x.name||"").trim()||"—",amt:num(x.amount)||0,acc:MWT>0?(num(x.amount)||0)*MWacc/MWT:0})),MW:MWacc,MWT,MWD,EX,ohG,ohA,NGc,UNAL,OHUN,mS,nD,TODAY,G,M,WK,WAGES,HOURS,GV,okg,rv,rp,rq,rm,TQ,TM,TW,MoOn,FC,TC,WDm,AVg,AV,oh,hc,hasHC,firstD,lastD,lastHead,workDays,incomplete,RATE_W,dnum};
+  return {TL,CAR,MWL:(st.monthly||[]).filter(x=>String(x.name||"").trim()||num(x.amount)).map(x=>({n:String(x.name||"").trim()||"—",amt:num(x.amount)||0,acc:MWT>0?(num(x.amount)||0)*MWacc/MWT:0})),MW:MWacc,MWT,MWD,EX,ohG,ohA,NGc,UNAL,OHUN,mS,nD,TODAY,G,M,WK,WAGES,HOURS,GV,okg,rv,rp,rq,rm,TQ,TM,TW,MoOn,FC,TC,WDm,AVg,AV,oh,hc,hasHC,firstD,lastD,lastHead,workDays,incomplete,RATE_W,dnum};
 }
 const api={compute,pd,dw,rng,ranks,num,isAbs,DAY};
 if(typeof module!=="undefined") module.exports=api; else root.Calc=api;
@@ -1714,19 +1714,25 @@ function brand(R,html){
 }
 function vReport(){
   const R=compute(st);
-  if(rMode==="group" && !R.G.includes(rSel)) rSel=R.G.find(g=>R.M.some(r=>r.g===g))||"";
+  if(rMode==="group" && !R.G.includes(rSel)) rSel=R.G.find(g=>R.M.some(r=>r.g===g)||(R.CAR||[]).some(r=>r.g===g))||"";
   if(rMode==="model" && !R.M.some(r=>String(r.i)===rSel)) rSel=R.M.length?String(R.M[0].i):"";
-  const sel = rMode==="group" ? `<select id="rsel">${R.G.filter(g=>R.M.some(r=>r.g===g)).map(g=>`<option value="${g}" ${g===rSel?"selected":""}>G${g} – ${esc(GN(g))}</option>`).join("")}</select>`
+  const sel = rMode==="group" ? `<select id="rsel">${R.G.filter(g=>R.M.some(r=>r.g===g)||(R.CAR||[]).some(r=>r.g===g)).map(g=>`<option value="${g}" ${g===rSel?"selected":""}>G${g} – ${esc(GN(g))}</option>`).join("")}</select>`
     : rMode==="model" ? `<select id="rsel">${R.M.map(r=>`<option value="${r.i}" ${String(r.i)===rSel?"selected":""}>${esc(r.m)} (G${r.g}) – ${fa(r.q)}</option>`).join("")}</select>` : "";
   const mb=(m,l)=>`<button class="btn ${rMode===m?"":"alt"}" data-rm="${m}">${l}</button>`;
   view.oninput=e=>{ if(e.target.id==="rsel"){ rSel=e.target.value; vReport(); } };
   view.onclick=e=>{ const d=e.target.dataset, pv=d.pv, pg=d.pg; if(d.stg) return setStage(d.stg); if(d.rm){ rMode=d.rm; rSel=""; vReport(); return; } if(pv){ zoomMode=pv; fitZoom(); } if(pg){ const el=document.querySelectorAll("#report .rp")[pg-1]; if(el) el.scrollIntoView({behavior:"smooth",block:"start"}); } if(e.target.id==="prn") window.print(); if(e.target.id==="rpdf") exportPdf(e.target,"#report .rp","p",rFile(R)); if(e.target.id==="rshare") sharePdf(e.target,"#report .rp","p",rFile(R)); };
-  const body = rMode==="cards" ? `<div class="cv">${cardsView(R)}</div>` : brand(R, rMode==="group" ? pGroup(R,rSel) : rMode==="model" ? pModel(R,rSel) : p1(R)+p2(R)+p3(R)+p4(R));
+  const body = rMode==="cards" ? `<div class="cv">${cardsView(R)}</div>` : brand(R, rMode==="group" ? pGroup(R,rSel) : rMode==="model" ? pModel(R,rSel) : p1(R)+p2(R)+p3(R)+p4(R)+pCarry(R));
   view.innerHTML=`<div class="bar noprint pv">${mb("cards","بطاقات")}${mb("all","صفحات A4")}${mb("group","حسب المجموعة")}${mb("model","حسب الموديل")}${sel}</div><div class="bar noprint pv" ${rMode==="cards"?"hidden":""}><button class="btn alt" data-pv="fit">ملاءمة العرض</button><button class="btn alt" data-pv="1">100%</button>${rMode==="all"?`<span class="note">انتقل إلى:</span>${[1,2,3,4].map(i=>`<button class="btn alt" data-pg="${i}">صفحة ${i}</button>`).join("")}`:""}</div><div class="bar" ${rMode==="cards"?"hidden":""}>${pdfBtns("r")}</div><div id="report">${body}</div>`;
   fitZoom();
 }
+function carTable(L){ if(!L.length) return "";
+  const rows=L.map(r=>{ const m=st.models[r.i]||{}, k=Number(m.stage), ds=(m.hist&&m.hist[6])||m.stageDate, sn=(m.stage!==undefined&&m.stage!==""&&typeof STAGES!=="undefined"&&STAGES[k])?STAGES[k]:"—", dl=k===6;
+    return `<tr><td class="l">${esc(r.m)}</td><td>G${esc(r.g)}</td><td>${fa(r.q)}</td><td>${dl?"مسلَّم"+(ds?" "+dm(pd(ds)):""):esc(sn)}</td><td>${dm(r.b)}</td><td>${fa(r.q*r.p)}</td><td>${r.sp!==null?fa(r.q*r.sp):"—"}</td><td>${r.sp!==null?fa(r.q*(r.sp-r.p)):"—"}</td></tr>`; }).join("");
+  const tq=L.reduce((s,r)=>s+r.q,0), tg=L.reduce((s,r)=>s+r.q*r.p,0), ts=L.reduce((s,r)=>s+(r.sp!==null?r.q*r.sp:0),0);
+  return `<h3>طلبيات من شهور سابقة لم تُفوتر بعد</h3><table><tr><th>الموديل</th><th>المجموعة</th><th>الكمية</th><th>الحالة</th><th>انتهت المجموعة</th><th>ثمن المجموعة</th><th>ثمن الإنتاج</th><th>الفرق (قبل الأجور والمصاريف)</th></tr>${rows}<tr class="tot"><td class="l" colspan="2">المجموع</td><td>${fa(tq)}</td><td></td><td></td><td>${fa(tg)}</td><td>${fa(ts)}</td><td>${fa(ts-tg)}</td></tr></table><div class="small">هذه الطلبيات انتهت المجموعة منها في شهر سابق ولم تُفوتر بعد، فتبقى ظاهرة هنا حتى تُفوتر. مبالغها تُحسب في شهر انتهائها ولا تدخل في أرقام هذا الشهر.</div>`; }
+function pCarry(R){ const L=(R.CAR||[]).slice().sort((a,b)=>Number(a.g)-Number(b.g)||a.b-b.b); return L.length?`<div class="rp"><h1>طلبيات سابقة لم تُفوتر</h1><div class="sub">${mLabel()} &nbsp;|&nbsp; الوضع في ${dm(R.TODAY)}</div>${carTable(L)}</div>`:""; }
 function pGroup(R,g){
-  const L=R.M.filter(r=>r.g===g); if(!L.length) return `<div class="rp"><h1>لا موديلات</h1></div>`;
+  const L=R.M.filter(r=>r.g===g); if(!L.length){ const cg=(R.CAR||[]).filter(r=>r.g===g); return cg.length?`<div class="rp"><h1>تقرير المجموعة ${g} – ${esc(GN(g))}</h1><div class="sub">${mLabel()}</div><div class="note">لا موديلات في هذا الشهر.</div>${carTable(cg)}</div>`:`<div class="rp"><h1>لا موديلات</h1></div>`; }
   const v=R.GV[g], T=R.TODAY, fin=L.filter(r=>r.fin);
   const tq=L.reduce((s,r)=>s+r.q,0), tm=L.reduce((s,r)=>s+r.q*r.p,0), wg=L.reduce((s,r)=>s+r.wages,0), oh=L.reduce((s,r)=>s+r.oh*r.q,0);
   const S=L.filter(r=>r.sp!==null), tp=S.reduce((s,r)=>s+r.pf*r.q,0), ts=S.reduce((s,r)=>s+r.sp*r.q,0);
@@ -1741,6 +1747,7 @@ function pGroup(R,g){
     b+=`<tr class="on" style="background:#FFF8E6"><td class="l">${esc(r.m)} <small>(من الشهر السابق)</small></td><td><span style="color:#B45309">${esc(sn)}</span></td><td>${fa(r.q)}</td><td>—</td><td>—</td><td>${fa(r.add,2)}</td><td>${fa(r.oh,2)}</td><td><b>${fa(r.add+r.oh,2)}</b></td><td colspan="3">يُحاسَب في شهر انتهائه</td><td>—</td><td>${dm(r.a)}</td><td>${dm(r.b)}</td><td>—</td></tr>`; });
   b+=`<tr class="tot"><td class="l" colspan="2">المجموع</td><td>${fa(tq)}</td><td></td><td></td><td></td><td>${fa(oh/tq,2)}</td><td></td><td></td><td></td><td>${ts?fa(100*tp/ts,1)+"%":"—"}</td><td>${S.length?fa(tp):"—"}</td><td colspan="3"></td></tr></table>
   ${TLg.length?`<div class="small" style="color:#B45309">الصفوف الصفراء: طلبيات انتهت المجموعة منها في شهر سابق ولم تُسلَّم بعد، فهي تتحمّل أجور ومصاريف هذا الشهر فقط (الأجور/قطعة + المصاريف/قطعة)، أما ثمن المجموعة والربح فيُحسبان في شهر انتهائها.</div>`:""}<div class="small">≥ : المتحقق حتى اليوم. ≈ : توقع = الكلفة المتحققة + ما تبقى من الموديل بمعدل المجموعة في موديلاتها المنتهية (أو معدل المصنع).</div>`;
+  b+=carTable((R.CAR||[]).filter(r=>r.g===g));
   b+=`<h3>أداء المجموعة</h3><table><tr><th>المنتهية: الكمية</th><th>المبلغ</th><th>قطع/يوم/عامل</th><th>قيمة اليوم/عامل</th><th>بعد المصاريف (${fa(R.ohG[g],1)} د)</th><th>هدف ${st.target}</th></tr><tr>${v?`<td>${fa(v.q)}${v.proj?"*":""}</td><td>${fa(v.mt)}${v.proj?"*":""}</td><td>${v.pj!==null?fa(v.pj,1):"—"}</td><td><b>${v.vj!==null?fa(v.vj,1):"—"}</b></td><td>${v.vj!==null?fa(v.vj-R.ohG[g],1):"—"}</td><td class="${v.vj!==null&&v.vj>=st.target?"ok":""}">${v.vj!==null?(v.vj>=st.target?"محقق":"تحت الهدف بـ "+fa(st.target-v.vj,1)):"—"}</td>`:`<td colspan="6">لا موديل منتهٍ بعد</td>`}</tr></table>${v&&v.proj?`<div class="small">* توقع حتى ${dm(v.projEnd)} بموديلاتها الجارية؛ المنتهية وحدها: ${fa(v.fvj,1)}.</div>`:""}`;
   if(hd.length) b+=`<h3>عدد العمال يوماً بيوم</h3><table><tr>${hd.map(d=>`<th>${d}</th>`).join("")}</tr><tr>${hd.map(d=>`<td>${esc(String(st.heads[g][d]).trim())}</td>`).join("")}</tr></table>`;
   const al=[]; const pcts=L.filter(r=>r.hourly).map(r=>[100*r.add/r.p,r]).sort((x,y)=>y[0]-x[0]);
