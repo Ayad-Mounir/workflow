@@ -177,6 +177,7 @@ table.tm tr.tt td{background:var(--bg);font-weight:700}
 .esheet .mh{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
 .esheet details.span2{grid-column:1/-1}
 .rp h2.sec{font-size:11px;color:#fff;background:#1F2A44;margin:10px 0 3px;padding:3px 8px;border-radius:3px}.rp tr.gh td{background:#E3E6EC;font-size:8.6px;color:#1F2A44}.rp tr.tot td{background:#F0F1F4;font-weight:700}
+table.g tr.ft td{background:#E3E6EC;font-weight:700;font-size:12px;white-space:nowrap}
 </style><script>try{var th=localStorage.getItem("rapport-theme");if(th)document.documentElement.setAttribute("data-theme",th)}catch(e){}</script></head><body><header class="top"><div class="brand" id="brandHome" style="cursor:pointer">مسار <small id="monthLbl"></small></div><nav id="tabs"><button data-t="menu">☰ القائمة</button><button data-t="stock">المخزون</button><button data-t="models">الطلبيات</button><button data-t="today">العمال</button><button data-t="track">التتبع</button><button data-t="report">التقرير</button><button data-t="invoice">الفوترة</button><button data-t="costs">الإعدادات</button></nav></header>
 <main id="view"></main><script>/*!
  * html2canvas 1.4.1 <https://html2canvas.hertzen.com>
@@ -1321,13 +1322,14 @@ function vWorkers(){ wvRun(vWorkers0); view.insertAdjacentHTML("afterbegin",wvBa
 function vWorkers0(){
   const N=nD(); let h=`<div class="note">اكتب الساعات (مثلاً 9 أو 7,5) أو A / X للغياب. الخانة الفارغة = لا شيء. الأحد بالرمادي = لا عمل.</div><div class="scroll"><table class="g"><tr><th>العامل</th><th>د/ساعة</th>`;
   for(let d=1;d<=N;d++) h+=`<th class="${isSun(d)?"sun":""}">${d}<br><small>${wdl(d)}</small></th>`;
-  h+=`<th>سلفة</th><th>ساعات</th><th></th></tr>`;
+  h+=`<th>سلفة</th><th>ساعات</th><th>المبلغ د</th><th></th></tr>`;
   st.workers.forEach((w,i)=>{
     h+=`<tr data-i="${i}"><td class="nm"><button class="btn alt" style="min-height:40px;width:100%;font-weight:800;white-space:nowrap" data-wopen="${i}">${esc(w.name)||"(بلا اسم)"} ✏️</button></td><td><input class="m" inputmode="decimal" data-f="rate" value="${esc(w.rate)}"></td>`;
     for(let d=1;d<=N;d++) h+=`<td class="${isSun(d)?"sun":""}"><input data-d="${d}" value="${esc((w.hours||{})[d]??"")}"></td>`;
-    h+=`<td><input class="m" inputmode="decimal" data-f="advance" value="${esc(w.advance)}"></td><td class="tot" data-tot>0</td><td><button class="btn del" data-del="${i}">×</button></td></tr>`;
+    h+=`<td><input class="m" inputmode="decimal" data-f="advance" value="${esc(w.advance)}"></td><td class="tot" data-tot>0</td><td class="tot" data-val>0</td><td><button class="btn del" data-del="${i}">×</button></td></tr>`;
   });
-  h+=`</table></div><div class="bar"><button class="btn" id="addW">+ عامل</button><button class="btn alt" id="fread">📷 تصحيح من فيشة مكتوبة</button></div>`;
+  h+=`<tr class="ft"><td colspan="2"><b>مجموع الساعات</b></td>`; for(let d=1;d<=N;d++) h+=`<td class="${isSun(d)?"sun":""}" data-fh="${d}"></td>`; h+=`<td></td><td class="tot" data-fht></td><td></td><td></td></tr><tr class="ft"><td colspan="2"><b>قيمة اليوم (د)</b></td>`; for(let d=1;d<=N;d++) h+=`<td class="${isSun(d)?"sun":""}" data-fv="${d}"></td>`; h+=`<td></td><td></td><td class="tot" data-fvt></td><td></td></tr>`;
+   h+=`</table></div><div class="kts" id="wsum" style="margin-top:10px"></div><div class="bar"><button class="btn" id="addW">+ عامل</button><button class="btn alt" id="fread">📷 تصحيح من فيشة مكتوبة</button></div>`;
   view.innerHTML=h; st.workers.forEach((_,i)=>rowTot(i));
   view.oninput=e=>{ const tr=e.target.closest("tr[data-i]"); if(!tr) return; const w=st.workers[+tr.dataset.i];
     if(e.target.dataset.d){ w.hours=w.hours||{}; w.hours[e.target.dataset.d]=e.target.value; } else w[e.target.dataset.f]=e.target.value;
@@ -1351,7 +1353,12 @@ function wEdit(i){ const w=st.workers[i]; if(!w) return; const N=nD(), Y=st.year
   bg.oninput=e=>{ const t=e.target; if(t.dataset.wd) return setCell(t,t.value); if(t.dataset.wf) wvRun(()=>{ w[t.dataset.wf]=t.value; save(); }); };
   bg.onclick=e=>{ const t=e.target; if(t===bg||t.dataset.wx){ bg.remove(); return vWorkers(); } if(t.dataset.q!==undefined){ if(!cur) return alert("اضغط يوماً أولاً"); const v=t.dataset.q==="مسح"?"":t.dataset.q; cur.value=v; setCell(cur,v); const all=[...bg.querySelectorAll("[data-wd]")]; const nx=all[all.indexOf(cur)+1]; if(nx){ nx.focus(); } } };
   document.body.appendChild(bg); }
-function rowTot(i){ const tr=view.querySelector(`tr[data-i="${i}"]`); if(!tr) return; let s=0; Object.values(st.workers[i].hours||{}).forEach(v=>{ if(!isAbs(v)){const n=num(v); if(n) s+=n;} }); tr.querySelector("[data-tot]").textContent=String(s).replace(".",","); }
+function rowTot(i){ const tr=view.querySelector(`tr[data-i="${i}"]`); if(!tr) return; let s=0; Object.values(st.workers[i].hours||{}).forEach(v=>{ if(!isAbs(v)){const n=num(v); if(n) s+=n;} }); tr.querySelector("[data-tot]").textContent=String(s).replace(".",","); const vc=tr.querySelector("[data-val]"); if(vc) vc.innerHTML=fa(s*(num(st.workers[i].rate)||0),0); wFoot(); }
+function wFoot(){ const N=nD(); let TH=0,TV=0,days=0; const hs=[],vs=[]; for(let d=1;d<=N;d++){ hs[d]=0; vs[d]=0; }
+  st.workers.forEach(w=>{ const r=num(w.rate)||0; for(let d=1;d<=N;d++){ const v=(w.hours||{})[d]; if(v===undefined||isAbs(v)) continue; const n=num(v)||0; if(!n) continue; hs[d]+=n; vs[d]+=n*r; } });
+  for(let d=1;d<=N;d++){ TH+=hs[d]; TV+=vs[d]; if(hs[d]>0) days++; const a=view.querySelector(`[data-fh="${d}"]`), b=view.querySelector(`[data-fv="${d}"]`); if(a) a.innerHTML=hs[d]?fa(hs[d],1):""; if(b) b.innerHTML=vs[d]?fa(vs[d],0):""; }
+  const t1=view.querySelector("[data-fht]"), t2=view.querySelector("[data-fvt]"); if(t1) t1.innerHTML=fa(TH,1); if(t2) t2.innerHTML=fa(TV,0);
+  const s=view.querySelector("#wsum"); if(s) s.innerHTML=`<div class="kt"><b>${fa(TH,1)}</b><small>مجموع الساعات</small></div><div class="kt"><b>${fa(TV,0)} د</b><small>مجموع المبلغ</small></div><div class="kt"><b>${TH>0?fa(TV/TH,2)+" د":"—"}</b><small>معدل قيمة الساعة</small></div><div class="kt"><b>${days>0?fa(TV/days,0)+" د":"—"}</b><small>معدل قيمة اليوم (${fa(days)} يوم عمل)</small></div>`; }
 function confirmDel(msg,btn){ if(btn.dataset.armed){return true;} btn.dataset.armed="1"; const o=btn.textContent; btn.textContent="تأكيد؟"; setTimeout(()=>{btn.textContent=o;delete btn.dataset.armed;},2500); return false; }
 
 /* ---------- groups ---------- */
