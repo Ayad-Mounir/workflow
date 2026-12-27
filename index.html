@@ -2628,6 +2628,21 @@ function hmData(){
   if((R.CAR||[]).length) info.push(fa(R.CAR.length)+" طلبية من شهور سابقة غير مفوترة");
   return {D,R,T,ords,W,info,nInc:INC.length,nSel:INC.filter(o=>!o.dv).length};
 }
+function hmGroupsPages(D,sub){
+  const f=n=>fa(Math.round(n)), rows=D.mr.slice().sort((a,b)=>(a.g>b.g?1:a.g<b.g?-1:0)), gs=[...new Set(rows.map(x=>String(x.g)))].sort((a,b)=>(+a)-(+b));
+  const tot=rows.reduce((s,x)=>s+x.amt,0), paid=rows.filter(x=>x.pay==="done").reduce((s,x)=>s+x.amt,0), plan=rows.filter(x=>x.pay==="plan").reduce((s,x)=>s+x.amt,0), due=tot-paid;
+  const kp=(v,l,c)=>`<div style="border-top-color:${c}"><b>${v}</b><span>${l}</span></div>`;
+  const stt=x=>x.pay==="done"?'<span style="color:#2e9e5b;font-weight:700">✔ مؤدّى</span>'+(x.pd?' <small>'+esc(x.pd)+'</small>':''):x.pay==="plan"?'<span style="color:#c27a00;font-weight:700">⏳ مبرمج</span>':x.fin?'<span style="color:#d64545;font-weight:700">غير مؤدّى</span>':'<span style="color:#8893a8">جارية</span>';
+  const boxes=gs.map(g=>{ const L=rows.filter(x=>String(x.g)===g), q=L.reduce((s,x)=>s+x.q,0), t=L.reduce((s,x)=>s+x.amt,0), pd=L.filter(x=>x.pay==="done").reduce((s,x)=>s+x.amt,0), dw=t-pd;
+    const html=`<div style="border:1.5px solid #1F2A44;border-radius:8px;margin:0 0 12px;overflow:hidden;break-inside:avoid"><div style="display:flex;justify-content:space-between;align-items:center;background:#1F2A44;color:#fff;padding:7px 12px"><b style="font-size:15px">المجموعة G${esc(g)}</b><span style="font-size:12px">${fa(L.length)} طلبية · ${f(q)} قطعة</span></div>
+    <table style="margin:0;border:0;table-layout:fixed;width:100%"><tr><th style="width:38%">الموديل</th><th style="width:12%">العدد</th><th style="width:14%">ثمن القطعة</th><th style="width:16%">المبلغ</th><th style="width:20%">الأداء</th></tr>${L.map(x=>`<tr><td class="l">${esc(x.name)}</td><td>${f(x.q)}</td><td>${fa(x.p,2)}</td><td>${f(x.amt)}</td><td>${stt(x)}</td></tr>`).join("")}</table>
+    <div style="display:flex;justify-content:space-between;gap:8px;background:#eef1f6;padding:7px 12px;font-size:12.5px"><span>المجموع: <b>${f(t)} د</b></span><span>مؤدّى: <b style="color:#2e9e5b">${f(pd)} د</b></span><span>المتبقي: <b style="color:${dw>0?"#d64545":"#2e9e5b"}">${f(dw)} د</b></span></div></div>`;
+    return {html,n:L.length+4}; });
+  const pages=[]; let cur=[], used=0; const CAP=42;
+  boxes.forEach(b=>{ if(cur.length&&used+b.n>(pages.length?52:CAP)){ pages.push(cur); cur=[]; used=0; } cur.push(b.html); used+=b.n; }); if(cur.length) pages.push(cur);
+  if(!pages.length) pages.push(['<div class="note">لا توجد طلبيات مجموعات في هذا الشهر.</div>']);
+  return pages.map((c,i)=>`<div class="rp"><h1>ورقة المجموعات</h1><div class="sub">${sub}</div>${i===0?`<div class="kp">${kp(f(tot)+" د","إجمالي المستحق للمجموعات","#1F2A44")}${kp(`<em style="font-style:normal;color:#2e9e5b">${f(paid)} د</em>`,"مؤدّى","#2e9e5b")}${kp(`<em style="font-style:normal;color:#c27a00">${f(plan)} د</em>`,"مبرمج للأداء","#c27a00")}${kp(`<em style="font-style:normal;color:${due>0?"#d64545":"#2e9e5b"}">${f(due)} د</em>`,"المتبقي غير المؤدّى","#d64545")}</div>`:""}${c.join("")}</div>`).join("");
+}
 function hmSheets(H){
   const {D,R,T,W,info}=H, ords=H.ords.filter(o=>o.inc||o.tail), f=n=>fa(Math.round(n)), res=T.res, pc=T.sale?100*res/T.sale:null, kp=(v,l,c)=>`<div style="border-top-color:${c}"><b>${v}</b><span>${l}</span></div>`;
   const sub=`${D.lbl} &nbsp;|&nbsp; الوضع في ${dm(R.TODAY)} &nbsp;|&nbsp; المحتسب: المسلَّمة${H.nSel?" + "+fa(H.nSel)+" محدَّدة":""}`;
@@ -2655,7 +2670,7 @@ function hmSheets(H){
   // المجموعات والعمال: من أقسام «أداء الشهر» مع كل المجموعات
   const g0=mpG; mpG="all"; let SC; try{ SC=mpSections(D); }finally{ mpG=g0; }
   const pg=k=>(SC.find(x=>x.k===k)||{}).page||"";
-  return {S,I:ipg.join(""),G:pg("G"),C:pg("C"),nInv:iv.length};
+  return {S,I:ipg.join(""),G:hmGroupsPages(D,`${D.lbl} &nbsp;|&nbsp; الوضع في ${dm(R.TODAY)} &nbsp;|&nbsp; المبالغ بالدرهم`),C:pg("C"),nInv:iv.length};
 }
 function hmSelCard(H){
   const D=H.D, f=n=>fa(Math.round(n)), pend=H.ords.filter(o=>!o.tail&&!o.dv);
