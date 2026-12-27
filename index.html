@@ -2600,6 +2600,81 @@ mpCard=function(){
 { const _s=document.createElement("style"); _s.textContent=`.mpTop{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px}.mpTop small{color:var(--mut)}.mpm{flex-wrap:nowrap!important;overflow-x:auto;margin:4px 0 10px;padding-bottom:4px}.mpm .sc{flex:0 0 auto}.mph{display:grid;grid-template-columns:1fr 1fr;gap:8px}.mph .mpt:last-child:nth-child(odd){grid-column:1/-1}.mpt{border:1px solid var(--line);border-radius:12px;padding:9px 10px;background:var(--card,#fff)}.mpl{font-size:12px;color:var(--mut)}.mpv{font-size:21px;font-weight:800;margin:2px 0}.mpv small{font-size:12px;font-weight:500;color:var(--mut)}.mpd{font-size:11.5px;font-weight:700;color:var(--mut)}.mpd.g{color:#157a3d}.mpd.r{color:#b42318}.mpn{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:8px;padding:9px 12px;border-radius:12px;font-size:13px}.mpn small{display:block;font-size:10.5px;opacity:.75}.mpn b{font-size:19px;white-space:nowrap}.mpn.g{background:#e6f4ea;color:#14532d}.mpn.r{background:#fde8e8;color:#9b1c1c}.mprow{padding:8px 10px!important;margin-bottom:6px}.mprow summary{cursor:pointer;display:flex;align-items:center;gap:10px;list-style:none}.mprow summary::-webkit-details-marker{display:none}.mpi{font-size:20px}.mpx{flex:1;display:flex;flex-direction:column;min-width:0}.mpx small{color:var(--mut);font-size:11.5px}.mpy{display:flex;flex-direction:column;align-items:flex-end}.mpy b{font-size:15px}`; document.head.appendChild(_s); }
 { const f=vHome; vHome=function(){ f(); const k=view.querySelector(".kts"); const h=mpCard(); if(h){ if(k) k.insertAdjacentHTML("afterend",h); else view.insertAdjacentHTML("afterbegin",h); } decor("home"); }; }
 { const f=vMenu; vMenu=function(){ f(); const k=view.querySelector(".mgrid"); const h=mpCard(); if(h&&k) k.insertAdjacentHTML("afterend",'<div style="margin-top:10px">'+h+'</div>'); }; }
+/* ===== الخلاصة التنفيذية (الرئيسية) ===== */
+function hmData(){
+  const D=mpData(mpK), R=D.R, rows=profitRows(R,D.tg), T=profitTotals(R,rows,true), od=new Map();
+  rows.forEach(x=>{ const r=x.r, nm=String(r.m||"").trim(), k=(x.tail?"T|":"")+nm.toLowerCase()+"|"+(x.tail?"":r.q);
+    const o=od.get(k)||{name:nm,q:x.tail?0:(r.q||0),gs:new Set(),sale:0,hasSale:false,gp:0,cost:0,fin:true,tail:!!x.tail,inv:true,n:0};
+    o.n++; o.gs.add(String(r.g)); o.gp+=x.gp||0; o.cost+=(x.wh||0)+(x.wm||0)+(x.fx||0); if(x.sale!==null&&x.sale!==undefined){ o.sale+=x.sale; o.hasSale=true; }
+    if(!r.fin) o.fin=false; if(!(x.m&&(x.m.inv||x.m.payBy))) o.inv=false; od.set(k,o); });
+  const ords=[...od.values()].map(o=>({...o,res:o.tail?-o.cost:(o.hasSale?o.sale-o.gp-o.cost:null),mg:(!o.tail&&o.hasSale&&o.q)?(o.sale-o.gp)/o.q:null}));
+  ords.sort((a,b)=>(b.res===null?-1e12:b.res)-(a.res===null?-1e12:a.res));
+  // فحص البيانات
+  const W=[];
+  R.M.forEach(r=>{ const n=esc(r.m)+" (G"+esc(r.g)+")";
+    if(!(r.q>0)) W.push(n+": الكمية ناقصة");
+    if(r.sp===null||r.sp===undefined||!(r.sp>0)) W.push(n+": ثمن الإنتاج ناقص");
+    if(!(r.p>0)) W.push(n+": ثمن المجموعة ناقص");
+    if(r.sp>0&&r.pf<0&&r.p>0) W.push(n+": موديل بخسارة ("+fa(r.pf,2)+" د/قطعة)"); });
+  ords.forEach(o=>{ if(!o.tail&&o.hasSale&&o.gp>o.sale+1e-9) W.push(esc(o.name)+": مجموع ثمن المجموعات "+fa(o.gp)+" أعلى من ثمن الإنتاج "+fa(o.sale)); });
+  D.hw.forEach(w=>{ const n=esc(w.n||"عامل بلا اسم"); if(w.h>0&&!(w.rate>0)) W.push(n+": سجّل ساعات وليس له ثمن ساعة"); if(w.adv>w.gross+1e-9) W.push(n+": السلفة "+fa(w.adv)+" أكبر من أجره المسجّل "+fa(w.gross)); });
+  D.ex.concat(D.mw).forEach(x=>{ if(!(x.a>0)) W.push(esc(x.n)+": المبلغ ناقص أو صفر"); });
+  const nInv=R.M.filter(r=>r.fin&&!((D.tg[r.i]||{}).inv||(D.tg[r.i]||{}).payBy)).length; const info=[];
+  if(nInv) info.push(fa(nInv)+" موديل منتهٍ غير مفوتر");
+  if((R.CAR||[]).length) info.push(fa(R.CAR.length)+" طلبية من شهور سابقة غير مفوترة");
+  return {D,R,T,ords,W,info};
+}
+function hmSheets(H){
+  const {D,R,T,ords,W,info}=H, f=n=>fa(Math.round(n)), res=T.res, pc=T.sale?100*res/T.sale:null, kp=(v,l,c)=>`<div style="border-top-color:${c}"><b>${v}</b><span>${l}</span></div>`;
+  const sub=`${D.lbl} &nbsp;|&nbsp; الوضع في ${dm(R.TODAY)}`;
+  const LT=(v,p,d)=>"\u200E"+fn(v)+" \u200Fد"+(p===null||p===undefined?"":"\u200E  ·  "+pf2(p,d||0)+"%");
+  const flow=[{l:"ثمن الإنتاج (الإيراد)",v:T.sale,t:LT(T.sale),c:"#1F2A44"},{l:"− ثمن المجموعات",v:T.gp,t:LT(T.gp,T.sale?100*T.gp/T.sale:null),c:"#8893a8"},{l:"− أجور عمال الساعات",v:T.wh,t:LT(T.wh,T.sale?100*T.wh/T.sale:null),c:"#8893a8"},{l:"− أجور الشهر",v:T.wm,t:LT(T.wm,T.sale?100*T.wm/T.sale:null),c:"#8893a8"},{l:"− المصاريف الثابتة",v:T.fx,t:LT(T.fx,T.sale?100*T.fx/T.sale:null),c:"#8893a8"}].concat(T.un?[{l:"− غير موزَّع",v:T.un,t:LT(T.un),c:"#8893a8"}]:[]).concat([{l:res<0?"الخسارة":"الربح الصافي",v:Math.abs(res),t:LT(res,pc,1),c:res<0?"#d64545":"#2e9e5b"}]);
+  const oRow=o=>`<tr><td class="l">${esc(o.name)}${o.tail?" <small>(ذيل شهر سابق)</small>":""}</td><td>${[...o.gs].map(g=>"G"+esc(g)).join("+")}</td><td>${o.tail?"—":fa(o.q)}</td><td>${o.mg===null?"—":pf2(o.mg,2)}</td><td>${o.res===null?"—":`<span class="${o.res<0?"neg":""}">${f(o.res)}</span>`}</td><td>${o.tail?"ذيل":o.fin?"منتهٍ ✔":"جارٍ"}</td></tr>`;
+  const oHead='<tr><th>الطلبية</th><th>المجموعة</th><th>الكمية</th><th>هامش القطعة</th><th>الربح الصافي</th><th>الحالة</th></tr>';
+  const pages=[]; const LIM=32;
+  pages.push(`<div class="rp"><h1>الخلاصة المالية</h1><div class="sub">${sub} &nbsp;|&nbsp; المبالغ بالدرهم</div>
+  <div class="kp">${kp(f(T.sale)+" د","ثمن الإنتاج","#1F2A44")}${kp(`<em style="font-style:normal" class="${res<0?"neg":"ok"}">${f(res)} د</em>`,(res<0?"خسارة":"ربح")+" الشهر حتى الآن"+(pc!==null?" ("+pf2(pc,1)+"%)":""),res<0?"#d64545":"#2e9e5b")}${kp(f(T.gp+T.wh+T.wm+T.fx+T.un)+" د","مجموع التكاليف","#8893a8")}${kp(fa(ords.filter(o=>!o.tail).length),"طلبية","#8893a8")}</div>
+  <h2 class="sec">١ — أين يذهب مال العميل؟</h2>${hbar(flow,{lw:170,rh:30})}
+  <div class="small">النتيجة = ثمن الإنتاج − ثمن المجموعات − أجور الساعات − أجور الشهر − المصاريف الثابتة${T.un?" − غير الموزَّع":""}.</div>
+  <h2 class="sec">٢ — تنبيهات البيانات</h2>${W.length?`<div class="al o"><ul>${W.slice(0,14).map(x=>"<li>"+x+"</li>").join("")}${W.length>14?"<li>+ "+fa(W.length-14)+" تنبيه آخر</li>":""}</ul></div>`:'<div class="al g"><b>✓ لا توجد تنبيهات في البيانات.</b></div>'}${info.length?`<div class="small">للعلم: ${info.join(" · ")}.</div>`:""}</div>`);
+  for(let i=0;i<ords.length;i+=LIM){ const ch=ords.slice(i,i+LIM), last=i+LIM>=ords.length;
+    pages.push(`<div class="rp"><h1>ربح كل طلبية</h1><div class="sub">${sub} &nbsp;|&nbsp; الربح الصافي = ثمن الإنتاج − المجموعات − الأجور − المصاريف المحمّلة</div><table>${oHead}${ch.map(oRow).join("")}${last?`<tr class="tot"><td class="l" colspan="4">المجموع</td><td>${f(ords.reduce((s,o)=>s+(o.res||0),0))}</td><td></td></tr>`:""}</table>${last&&T.un?`<div class="small">غير موزَّع على موديلات: ${f(T.un)} د (يُخصم من النتيجة).</div>`:""}</div>`); }
+  const S=pages.join("");
+  // فاتورة أولية: منتهية غير مفوترة
+  const iv=ords.filter(o=>!o.tail&&o.fin&&!o.inv&&o.hasSale&&o.q>0).sort((a,b)=>a.name.localeCompare(b.name)), IT=iv.reduce((s,o)=>s+o.sale,0), ipg=[];
+  if(!iv.length) ipg.push(`<div class="rp"><h1>فاتورة أولية</h1><div class="sub">${sub}</div><div class="note">لا توجد طلبيات منتهية غير مفوترة في هذا الشهر.</div></div>`);
+  for(let i=0;i<iv.length;i+=24){ const ch=iv.slice(i,i+24), last=i+24>=iv.length;
+    ipg.push(`<div class="rp"><h1>فاتورة أولية</h1><div class="sub">${sub} &nbsp;|&nbsp; الطلبيات المنتهية وغير المفوترة</div>
+    ${i===0?`<table style="margin-bottom:10px"><tr><td class="l" style="width:50%">العميل: ......................................</td><td class="l">رقم الفاتورة: ..................</td></tr></table>`:""}
+    <table><tr><th>#</th><th>المرجع</th><th>الكمية</th><th>ثمن الوحدة</th><th>المبلغ</th></tr>${ch.map((o,j)=>`<tr><td>${i+j+1}</td><td class="l">${esc(o.name)}</td><td>${fa(o.q)}</td><td>${pf2(o.sale/o.q,2)}</td><td>${f(o.sale)}</td></tr>`).join("")}${last?`<tr class="tot"><td colspan="2" class="l">المجموع</td><td>${fa(iv.reduce((s,o)=>s+o.q,0))}</td><td></td><td>${f(IT)}</td></tr>`:""}</table>
+    ${last?`<div class="kp" style="margin-top:12px"><div style="border-top-color:#2e9e5b"><b>${f(IT)} د</b><span>المبلغ الإجمالي</span></div></div><div style="display:flex;justify-content:space-between;margin:40px 24px 0"><span>توقيع الورشة</span><span>توقيع العميل</span></div>`:""}</div>`); }
+  // المجموعات والعمال: من أقسام «أداء الشهر» مع كل المجموعات
+  const g0=mpG; mpG="all"; let SC; try{ SC=mpSections(D); }finally{ mpG=g0; }
+  const pg=k=>(SC.find(x=>x.k===k)||{}).page||"";
+  return {S,I:ipg.join(""),G:pg("G"),C:pg("C"),nInv:iv.length};
+}
+function hmCard(){
+  let H; try{ H=hmData(); }catch(e){ console.error(e); return ""; }
+  const {D,R,T,ords,W,info}=H, f=n=>fa(Math.round(n)), res=T.res, neg=res<0, ok=pdfReady(), pc=T.sale?100*res/T.sale:null;
+  let SH={S:"",I:"",G:"",C:"",nInv:0}; if(ok){ try{ SH=hmSheets(H); }catch(e){ console.error(e); } }
+  const bar=(l,v,c)=>{ const p=T.sale>0?Math.max(0,Math.min(100,100*Math.abs(v)/T.sale)):0; return `<div class="hmb"><div><span>${l}</span><span><bdi dir="ltr">${f(v)} د${T.sale>0?" · "+fa(Math.round(100*v/T.sale))+"%":""}</bdi></span></div><i><u style="width:${p}%;background:${c}"></u></i></div>`; };
+  const flow=bar("ثمن المجموعات",T.gp,"#3b6fd8")+bar("أجور عمال الساعات",T.wh,"#3b6fd8")+bar("أجور الشهر",T.wm,"#3b6fd8")+bar("المصاريف الثابتة",T.fx,"#3b6fd8")+(T.un?bar("غير موزَّع",T.un,"#8893a8"):"")+bar(neg?"الخسارة":"الربح الصافي",res,neg?"#d64545":"#2e9e5b");
+  const orow=o=>`<div class="hmo"><div><b>${esc(o.name)}</b><small>${o.tail?"ذيل شهر سابق · تكاليف فقط":[...o.gs].map(g=>"G"+esc(g)).join("+")+" · "+fa(o.q)+" قطعة"+(o.mg!==null?" · هامش القطعة "+fa(o.mg,2)+" د":"")+(o.fin?"":" · جارية")}</small></div><b class="${o.res===null?"":o.res<0?"neg":"pos"}"><bdi dir="ltr">${o.res===null?"—":f(o.res)}</bdi></b></div>`;
+  const sh=(k,t,sub)=>`<div class="hms"><div><b>${t}</b><small>${sub}</small></div><div>${ok?`<button class="btn" id="hm${k}pdf">📄 حفظ PDF</button><button class="btn" id="hm${k}shr">📤 مشاركة</button>`:'<small>PDF غير جاهز</small>'}</div></div>`;
+  return `<div class="card mpcard" id="hmc"><div class="mpTop"><b>🧭 الخلاصة التنفيذية</b><small>${D.lbl}</small></div>
+  <div class="hmh ${neg?"r":"g"}"><span>${neg?"الخسارة":"الربح الصافي"} حتى الآن${pc!==null?" · "+fa(pc,1)+"% من ثمن الإنتاج":""}</span><b><bdi dir="ltr">${f(res)} د</bdi></b></div>
+  <div class="hmt">أين يذهب مال العميل؟ <small>من أصل ${f(T.sale)} د</small></div>${flow}
+  <details class="orow mprow"><summary><span class="mpi">📋</span><span class="mpx"><b>ربح كل طلبية</b><small>${fa(ords.filter(o=>!o.tail).length)} طلبية · الأعلى ربحاً أولاً</small></span></summary><div style="margin-top:6px">${ords.map(orow).join("")||'<div class="note">لا طلبيات.</div>'}</div></details>
+  <details class="orow mprow" ${W.length?"open":""}><summary><span class="mpi">${W.length?"⚠️":"✅"}</span><span class="mpx"><b>فحص البيانات</b><small>${W.length?fa(W.length)+" تنبيه للمراجعة":"لا توجد تنبيهات"}</small></span></summary><div style="margin-top:6px">${W.length?`<ul class="hmw">${W.map(x=>"<li>"+x+"</li>").join("")}</ul>`:'<div class="note">البيانات مكتملة ومتناسقة ✓</div>'}${info.length?`<div class="note">للعلم: ${info.join(" · ")}.</div>`:""}</div></details>
+  <div class="hmt" style="margin-top:12px">📤 أوراق جاهزة للمشاركة والطباعة <small>${D.lbl}</small></div>
+  ${sh("S","الخلاصة المالية + ربح الطلبيات","صفحتان أو أكثر")}${sh("I","فاتورة أولية","الطلبيات المنتهية غير المفوترة ("+fa(SH.nInv)+")")}${sh("G","ورقة المجموعات","المستحق لكل مجموعة")}${sh("C","ورقة عمال الساعات","الساعات والأجور والسلف")}
+  <div id="hmpg" style="display:none"><div id="hmS">${brand(R,SH.S||'<div class="rp"></div>')}</div><div id="hmI">${brand(R,SH.I||'<div class="rp"></div>')}</div><div id="hmG">${brand(R,SH.G||'<div class="rp"></div>')}</div><div id="hmC">${brand(R,SH.C||'<div class="rp"></div>')}</div></div></div>`;
+}
+{ const f=mpCard; mpCard=function(){ const h=f(); return h?h+hmCard():h; }; }
+{ const _s=document.createElement("style"); _s.textContent=`.hmh{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:12px 14px;border-radius:12px;margin:6px 0 10px}.hmh.g{background:rgba(46,158,91,.12);color:var(--ok)}.hmh.r{background:rgba(214,69,69,.12);color:var(--bad)}.hmh span{font-size:13px}.hmh b{font-size:26px}.hmt{font-weight:700;margin:10px 0 4px}.hmt small{color:var(--mut);font-weight:400}.hmb{margin:8px 0;font-size:13px}.hmb>div{display:flex;justify-content:space-between;gap:8px}.hmb i{display:block;height:9px;background:var(--line);border-radius:6px;overflow:hidden;margin-top:3px}.hmb u{display:block;height:100%;border-radius:6px}.hmo{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}.hmo small{display:block;color:var(--mut);font-size:11.5px}.hmo b.pos{color:var(--ok)}.hmo b.neg{color:var(--bad)}.hmw{margin:0;padding-inline-start:18px;font-size:13px;line-height:1.7}.hms{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:9px 0;border-bottom:1px solid var(--line);flex-wrap:wrap}.hms small{display:block;color:var(--mut);font-size:11.5px}.hms>div:last-child{display:flex;gap:6px;flex-wrap:wrap}.hms .btn{padding:7px 10px;font-size:12.5px}`; document.head.appendChild(_s); }
+view.addEventListener("click",e=>{ if(tab!=="home"&&tab!=="menu") return; const b=e.target.closest("button"); if(!b) return; const m=/^hm([SIGC])(pdf|shr)$/.exec(b.id||""); if(!m) return;
+  const nm={S:"الخلاصة_المالية",I:"فاتورة_أولية",G:"ورقة_المجموعات",C:"ورقة_عمال_الساعات"}[m[1]], fname=nm+"_"+mpK+".pdf", sel="#hm"+m[1]+" .rp";
+  if(m[2]==="pdf") exportPdf(b,sel,"p",fname); else sharePdf(b,sel,"p",fname); });
 function mpRe(){ (tab==="menu"?vMenu:vHome)(); const d=document.getElementById("mpc"); if(d) d.scrollIntoView({block:"start"}); }
 view.addEventListener("change",e=>{ const t=e.target; if(tab!=="home"&&tab!=="menu"||!t.dataset||t.dataset.mpsel===undefined) return; const D=mpData(mpK), m=D.tg[+t.dataset.mpsel]; if(m){ m.pay=t.checked?"plan":""; save(); } mpGO=true; mpRe(); });
 view.addEventListener("click",e=>{ if(tab!=="home"&&tab!=="menu") return; const b=e.target.closest("button"); if(!b) return;
