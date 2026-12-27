@@ -2601,14 +2601,18 @@ mpCard=function(){
 { const f=vHome; vHome=function(){ f(); const k=view.querySelector(".kts"); const h=mpCard(); if(h){ if(k) k.insertAdjacentHTML("afterend",h); else view.insertAdjacentHTML("afterbegin",h); } decor("home"); }; }
 { const f=vMenu; vMenu=function(){ f(); const k=view.querySelector(".mgrid"); const h=mpCard(); if(h&&k) k.insertAdjacentHTML("afterend",'<div style="margin-top:10px">'+h+'</div>'); }; }
 /* ===== الخلاصة التنفيذية (الرئيسية) ===== */
+let hmOpen=false;
+function hmSel(){ try{ return ((JSON.parse(localStorage.getItem("hm-sel")||"{}"))[mpK])||[]; }catch(e){ return []; } }
+function hmSelSet(a){ try{ const o=JSON.parse(localStorage.getItem("hm-sel")||"{}"); o[mpK]=a; localStorage.setItem("hm-sel",JSON.stringify(o)); }catch(e){} }
 function hmData(){
-  const D=mpData(mpK), R=D.R, rows=profitRows(R,D.tg), T=profitTotals(R,rows,true), od=new Map();
+  const D=mpData(mpK), R=D.R, rows=profitRows(R,D.tg), T0=profitTotals(R,rows,true), od=new Map(), SEL=hmSel();
   rows.forEach(x=>{ const r=x.r, nm=String(r.m||"").trim(), k=(x.tail?"T|":"")+nm.toLowerCase()+"|"+(x.tail?"":r.q);
-    const o=od.get(k)||{name:nm,q:x.tail?0:(r.q||0),gs:new Set(),sale:0,hasSale:false,gp:0,cost:0,fin:true,tail:!!x.tail,inv:true,n:0};
+    const o=od.get(k)||{key:k,dv:true,name:nm,q:x.tail?0:(r.q||0),gs:new Set(),sale:0,hasSale:false,gp:0,cost:0,fin:true,tail:!!x.tail,inv:true,n:0};
     o.n++; o.gs.add(String(r.g)); o.gp+=x.gp||0; o.cost+=(x.wh||0)+(x.wm||0)+(x.fx||0); if(x.sale!==null&&x.sale!==undefined){ o.sale+=x.sale; o.hasSale=true; }
-    if(!r.fin) o.fin=false; if(!(x.m&&(x.m.inv||x.m.payBy))) o.inv=false; od.set(k,o); });
-  const ords=[...od.values()].map(o=>({...o,res:o.tail?-o.cost:(o.hasSale?o.sale-o.gp-o.cost:null),mg:(!o.tail&&o.hasSale&&o.q)?(o.sale-o.gp)/o.q:null}));
+    if(!r.fin) o.fin=false; if(!(x.m&&Number(x.m.stage)===6)) o.dv=false; if(!(x.m&&(x.m.inv||x.m.payBy))) o.inv=false; od.set(k,o); });
+  const ords=[...od.values()].map(o=>({...o,inc:o.tail?false:(o.dv||SEL.includes(o.key)),res:o.tail?-o.cost:(o.hasSale?o.sale-o.gp-o.cost:null),mg:(!o.tail&&o.hasSale&&o.q)?(o.sale-o.gp)/o.q:null}));
   ords.sort((a,b)=>(b.res===null?-1e12:b.res)-(a.res===null?-1e12:a.res));
+  const INC=ords.filter(o=>o.inc), T={...T0,sale:INC.reduce((a,o)=>a+(o.hasSale?o.sale:0),0),gp:INC.reduce((a,o)=>a+o.gp,0)}; T.res=T.sale-T.gp-T.wh-T.wm-T.fx-T.un;
   // فحص البيانات
   const W=[];
   R.M.forEach(r=>{ const n=esc(r.m)+" (G"+esc(r.g)+")";
@@ -2622,11 +2626,11 @@ function hmData(){
   const nInv=R.M.filter(r=>r.fin&&!((D.tg[r.i]||{}).inv||(D.tg[r.i]||{}).payBy)).length; const info=[];
   if(nInv) info.push(fa(nInv)+" موديل منتهٍ غير مفوتر");
   if((R.CAR||[]).length) info.push(fa(R.CAR.length)+" طلبية من شهور سابقة غير مفوترة");
-  return {D,R,T,ords,W,info};
+  return {D,R,T,ords,W,info,nInc:INC.length,nSel:INC.filter(o=>!o.dv).length};
 }
 function hmSheets(H){
-  const {D,R,T,ords,W,info}=H, f=n=>fa(Math.round(n)), res=T.res, pc=T.sale?100*res/T.sale:null, kp=(v,l,c)=>`<div style="border-top-color:${c}"><b>${v}</b><span>${l}</span></div>`;
-  const sub=`${D.lbl} &nbsp;|&nbsp; الوضع في ${dm(R.TODAY)}`;
+  const {D,R,T,W,info}=H, ords=H.ords.filter(o=>o.inc||o.tail), f=n=>fa(Math.round(n)), res=T.res, pc=T.sale?100*res/T.sale:null, kp=(v,l,c)=>`<div style="border-top-color:${c}"><b>${v}</b><span>${l}</span></div>`;
+  const sub=`${D.lbl} &nbsp;|&nbsp; الوضع في ${dm(R.TODAY)} &nbsp;|&nbsp; المحتسب: المسلَّمة${H.nSel?" + "+fa(H.nSel)+" محدَّدة":""}`;
   const LT=(v,p,d)=>"\u200E"+fn(v)+" \u200Fد"+(p===null||p===undefined?"":"\u200E  ·  "+pf2(p,d||0)+"%");
   const flow=[{l:"ثمن الإنتاج (الإيراد)",v:T.sale,t:LT(T.sale),c:"#1F2A44"},{l:"− ثمن المجموعات",v:T.gp,t:LT(T.gp,T.sale?100*T.gp/T.sale:null),c:"#8893a8"},{l:"− أجور عمال الساعات",v:T.wh,t:LT(T.wh,T.sale?100*T.wh/T.sale:null),c:"#8893a8"},{l:"− أجور الشهر",v:T.wm,t:LT(T.wm,T.sale?100*T.wm/T.sale:null),c:"#8893a8"},{l:"− المصاريف الثابتة",v:T.fx,t:LT(T.fx,T.sale?100*T.fx/T.sale:null),c:"#8893a8"}].concat(T.un?[{l:"− غير موزَّع",v:T.un,t:LT(T.un),c:"#8893a8"}]:[]).concat([{l:res<0?"الخسارة":"الربح الصافي",v:Math.abs(res),t:LT(res,pc,1),c:res<0?"#d64545":"#2e9e5b"}]);
   const oRow=o=>`<tr><td class="l">${esc(o.name)}${o.tail?" <small>(ذيل شهر سابق)</small>":""}</td><td>${[...o.gs].map(g=>"G"+esc(g)).join("+")}</td><td>${o.tail?"—":fa(o.q)}</td><td>${o.mg===null?"—":pf2(o.mg,2)}</td><td>${o.res===null?"—":`<span class="${o.res<0?"neg":""}">${f(o.res)}</span>`}</td><td>${o.tail?"ذيل":o.fin?"منتهٍ ✔":"جارٍ"}</td></tr>`;
@@ -2641,10 +2645,10 @@ function hmSheets(H){
     pages.push(`<div class="rp"><h1>ربح كل طلبية</h1><div class="sub">${sub} &nbsp;|&nbsp; الربح الصافي = ثمن الإنتاج − المجموعات − الأجور − المصاريف المحمّلة</div><table>${oHead}${ch.map(oRow).join("")}${last?`<tr class="tot"><td class="l" colspan="4">المجموع</td><td>${f(ords.reduce((s,o)=>s+(o.res||0),0))}</td><td></td></tr>`:""}</table>${last&&T.un?`<div class="small">غير موزَّع على موديلات: ${f(T.un)} د (يُخصم من النتيجة).</div>`:""}</div>`); }
   const S=pages.join("");
   // فاتورة أولية: منتهية غير مفوترة
-  const iv=ords.filter(o=>!o.tail&&o.fin&&!o.inv&&o.hasSale&&o.q>0).sort((a,b)=>a.name.localeCompare(b.name)), IT=iv.reduce((s,o)=>s+o.sale,0), ipg=[];
-  if(!iv.length) ipg.push(`<div class="rp"><h1>فاتورة أولية</h1><div class="sub">${sub}</div><div class="note">لا توجد طلبيات منتهية غير مفوترة في هذا الشهر.</div></div>`);
+  const iv=ords.filter(o=>o.inc&&!o.inv&&o.hasSale&&o.q>0).sort((a,b)=>a.name.localeCompare(b.name)), IT=iv.reduce((s,o)=>s+o.sale,0), ipg=[];
+  if(!iv.length) ipg.push(`<div class="rp"><h1>فاتورة أولية</h1><div class="sub">${sub}</div><div class="note">لا توجد طلبيات مسلَّمة غير مفوترة (أو محدَّدة) في هذا الشهر.</div></div>`);
   for(let i=0;i<iv.length;i+=24){ const ch=iv.slice(i,i+24), last=i+24>=iv.length;
-    ipg.push(`<div class="rp"><h1>فاتورة أولية</h1><div class="sub">${sub} &nbsp;|&nbsp; الطلبيات المنتهية وغير المفوترة</div>
+    ipg.push(`<div class="rp"><h1>فاتورة أولية</h1><div class="sub">${sub} &nbsp;|&nbsp; الطلبيات المسلَّمة وغير المفوترة${H.nSel?" + المحدَّدة":""}</div>
     ${i===0?`<table style="margin-bottom:10px"><tr><td class="l" style="width:50%">العميل: ......................................</td><td class="l">رقم الفاتورة: ..................</td></tr></table>`:""}
     <table><tr><th>#</th><th>المرجع</th><th>الكمية</th><th>ثمن الوحدة</th><th>المبلغ</th></tr>${ch.map((o,j)=>`<tr><td>${i+j+1}</td><td class="l">${esc(o.name)}</td><td>${fa(o.q)}</td><td>${pf2(o.sale/o.q,2)}</td><td>${f(o.sale)}</td></tr>`).join("")}${last?`<tr class="tot"><td colspan="2" class="l">المجموع</td><td>${fa(iv.reduce((s,o)=>s+o.q,0))}</td><td></td><td>${f(IT)}</td></tr>`:""}</table>
     ${last?`<div class="kp" style="margin-top:12px"><div style="border-top-color:#2e9e5b"><b>${f(IT)} د</b><span>المبلغ الإجمالي</span></div></div><div style="display:flex;justify-content:space-between;margin:40px 24px 0"><span>توقيع الورشة</span><span>توقيع العميل</span></div>`:""}</div>`); }
@@ -2655,16 +2659,17 @@ function hmSheets(H){
 }
 function hmCard(){
   let H; try{ H=hmData(); }catch(e){ console.error(e); return ""; }
-  const {D,R,T,ords,W,info}=H, f=n=>fa(Math.round(n)), res=T.res, neg=res<0, ok=pdfReady(), pc=T.sale?100*res/T.sale:null;
+  const {D,R,T,W,info}=H, ords=H.ords.filter(o=>o.inc||o.tail), pend=H.ords.filter(o=>!o.tail&&!o.dv), f=n=>fa(Math.round(n)), res=T.res, neg=res<0, ok=pdfReady(), pc=T.sale?100*res/T.sale:null;
   let SH={S:"",I:"",G:"",C:"",nInv:0}; if(ok){ try{ SH=hmSheets(H); }catch(e){ console.error(e); } }
   const bar=(l,v,c)=>{ const p=T.sale>0?Math.max(0,Math.min(100,100*Math.abs(v)/T.sale)):0; return `<div class="hmb"><div><span>${l}</span><span><bdi dir="ltr">${f(v)} د${T.sale>0?" · "+fa(Math.round(100*v/T.sale))+"%":""}</bdi></span></div><i><u style="width:${p}%;background:${c}"></u></i></div>`; };
   const flow=bar("ثمن المجموعات",T.gp,"#3b6fd8")+bar("أجور عمال الساعات",T.wh,"#3b6fd8")+bar("أجور الشهر",T.wm,"#3b6fd8")+bar("المصاريف الثابتة",T.fx,"#3b6fd8")+(T.un?bar("غير موزَّع",T.un,"#8893a8"):"")+bar(neg?"الخسارة":"الربح الصافي",res,neg?"#d64545":"#2e9e5b");
   const orow=o=>`<div class="hmo"><div><b>${esc(o.name)}</b><small>${o.tail?"ذيل شهر سابق · تكاليف فقط":[...o.gs].map(g=>"G"+esc(g)).join("+")+" · "+fa(o.q)+" قطعة"+(o.mg!==null?" · هامش القطعة "+fa(o.mg,2)+" د":"")+(o.fin?"":" · جارية")}</small></div><b class="${o.res===null?"":o.res<0?"neg":"pos"}"><bdi dir="ltr">${o.res===null?"—":f(o.res)}</bdi></b></div>`;
   const sh=(k,t,sub)=>`<div class="hms"><div><b>${t}</b><small>${sub}</small></div><div>${ok?`<button class="btn" id="hm${k}pdf">📄 حفظ PDF</button><button class="btn" id="hm${k}shr">📤 مشاركة</button>`:'<small>PDF غير جاهز</small>'}</div></div>`;
   return `<div class="card mpcard" id="hmc"><div class="mpTop"><b>🧭 الخلاصة التنفيذية</b><small>${D.lbl}</small></div>
-  <div class="hmh ${neg?"r":"g"}"><span>${neg?"الخسارة":"الربح الصافي"} حتى الآن${pc!==null?" · "+fa(pc,1)+"% من ثمن الإنتاج":""}</span><b><bdi dir="ltr">${f(res)} د</bdi></b></div>
+  <div class="hmh ${neg?"r":"g"}"><span>${neg?"الخسارة":"الربح"} الفعلي حتى الآن · ${fa(H.nInc)} طلبية محتسبة${pc!==null?" · "+fa(pc,1)+"% من ثمن الإنتاج":""}</span><b><bdi dir="ltr">${f(res)} د</bdi></b></div>
+  <details class="orow mprow" ${hmOpen?"open":""}><summary><span class="mpi">☑️</span><span class="mpx"><b>حدّد الطلبيات غير المسلَّمة</b><small>${pend.length?fa(pend.filter(o=>o.inc).length)+" من "+fa(pend.length)+" محدَّدة · المسلَّمة تُحتسب دائماً":"كل الطلبيات مسلَّمة"}</small></span></summary><div style="margin-top:6px">${pend.map(o=>`<label class="hmo" style="cursor:pointer"><span style="display:flex;gap:8px;align-items:center;flex:1"><input type="checkbox" data-hmsel="${esc(o.key)}" ${o.inc?"checked":""}><span><b>${esc(o.name)}</b><small>${[...o.gs].map(g=>"G"+esc(g)).join("+")} · ${fa(o.q)} قطعة · ${o.fin?"منتهٍ":"جارٍ"}</small></span></span><b><bdi dir="ltr">${o.hasSale?f(o.sale):"—"}</bdi></b></label>`).join("")||'<div class="note">لا توجد طلبيات غير مسلَّمة.</div>'}<div class="note">الإيراد وثمن المجموعات من المسلَّمة والمحدَّدة فقط، أما الأجور والمصاريف فتُخصم كاملةً كما صُرفت فعلاً.</div></div></details>
   <div class="hmt">أين يذهب مال العميل؟ <small>من أصل ${f(T.sale)} د</small></div>${flow}
-  <details class="orow mprow"><summary><span class="mpi">📋</span><span class="mpx"><b>ربح كل طلبية</b><small>${fa(ords.filter(o=>!o.tail).length)} طلبية · الأعلى ربحاً أولاً</small></span></summary><div style="margin-top:6px">${ords.map(orow).join("")||'<div class="note">لا طلبيات.</div>'}</div></details>
+  <details class="orow mprow"><summary><span class="mpi">📋</span><span class="mpx"><b>ربح كل طلبية</b><small>${fa(ords.filter(o=>!o.tail).length)} طلبية محتسبة · الأعلى ربحاً أولاً</small></span></summary><div style="margin-top:6px">${ords.map(orow).join("")||'<div class="note">لا طلبيات.</div>'}</div></details>
   <details class="orow mprow" ${W.length?"open":""}><summary><span class="mpi">${W.length?"⚠️":"✅"}</span><span class="mpx"><b>فحص البيانات</b><small>${W.length?fa(W.length)+" تنبيه للمراجعة":"لا توجد تنبيهات"}</small></span></summary><div style="margin-top:6px">${W.length?`<ul class="hmw">${W.map(x=>"<li>"+x+"</li>").join("")}</ul>`:'<div class="note">البيانات مكتملة ومتناسقة ✓</div>'}${info.length?`<div class="note">للعلم: ${info.join(" · ")}.</div>`:""}</div></details>
   <div class="hmt" style="margin-top:12px">📤 أوراق جاهزة للمشاركة والطباعة <small>${D.lbl}</small></div>
   ${sh("S","الخلاصة المالية + ربح الطلبيات","صفحتان أو أكثر")}${sh("I","فاتورة أولية","الطلبيات المنتهية غير المفوترة ("+fa(SH.nInv)+")")}${sh("G","ورقة المجموعات","المستحق لكل مجموعة")}${sh("C","ورقة عمال الساعات","الساعات والأجور والسلف")}
@@ -2672,6 +2677,7 @@ function hmCard(){
 }
 { const f=mpCard; mpCard=function(){ const h=f(); return h?h+hmCard():h; }; }
 { const _s=document.createElement("style"); _s.textContent=`.hmh{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:12px 14px;border-radius:12px;margin:6px 0 10px}.hmh.g{background:rgba(46,158,91,.12);color:var(--ok)}.hmh.r{background:rgba(214,69,69,.12);color:var(--bad)}.hmh span{font-size:13px}.hmh b{font-size:26px}.hmt{font-weight:700;margin:10px 0 4px}.hmt small{color:var(--mut);font-weight:400}.hmb{margin:8px 0;font-size:13px}.hmb>div{display:flex;justify-content:space-between;gap:8px}.hmb i{display:block;height:9px;background:var(--line);border-radius:6px;overflow:hidden;margin-top:3px}.hmb u{display:block;height:100%;border-radius:6px}.hmo{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}.hmo small{display:block;color:var(--mut);font-size:11.5px}.hmo b.pos{color:var(--ok)}.hmo b.neg{color:var(--bad)}.hmw{margin:0;padding-inline-start:18px;font-size:13px;line-height:1.7}.hms{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:9px 0;border-bottom:1px solid var(--line);flex-wrap:wrap}.hms small{display:block;color:var(--mut);font-size:11.5px}.hms>div:last-child{display:flex;gap:6px;flex-wrap:wrap}.hms .btn{padding:7px 10px;font-size:12.5px}`; document.head.appendChild(_s); }
+view.addEventListener("change",e=>{ const t=e.target; if(tab!=="home"&&tab!=="menu"||!t.dataset||t.dataset.hmsel===undefined) return; const k=t.dataset.hmsel, a=hmSel().filter(x=>x!==k); if(t.checked) a.push(k); hmSelSet(a); hmOpen=true; (tab==="menu"?vMenu:vHome)(); const d=document.getElementById("hmc"); if(d) d.scrollIntoView({block:"start"}); });
 view.addEventListener("click",e=>{ if(tab!=="home"&&tab!=="menu") return; const b=e.target.closest("button"); if(!b) return; const m=/^hm([SIGC])(pdf|shr)$/.exec(b.id||""); if(!m) return;
   const nm={S:"الخلاصة_المالية",I:"فاتورة_أولية",G:"ورقة_المجموعات",C:"ورقة_عمال_الساعات"}[m[1]], fname=nm+"_"+mpK+".pdf", sel="#hm"+m[1]+" .rp";
   if(m[2]==="pdf") exportPdf(b,sel,"p",fname); else sharePdf(b,sel,"p",fname); });
