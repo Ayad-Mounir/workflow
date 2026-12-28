@@ -2715,6 +2715,30 @@ view.addEventListener("click",e=>{ if(tab!=="sumry") return; const b=e.target.cl
   if(b.dataset.hmall!==undefined){ const H=hmData(), keys=H.ords.filter(o=>!o.tail&&!o.dv).map(o=>o.key); hmSelSet(b.dataset.hmall==="1"?keys:[]); return hmRe(); } const m=/^hm([SIGC])(pdf|shr)$/.exec(b.id||""); if(!m) return;
   const nm={S:"الخلاصة_المالية",I:"فاتورة_أولية",G:"ورقة_المجموعات",C:"ورقة_عمال_الساعات"}[m[1]], fname=nm+"_"+mpK+".pdf", sel="#hm"+m[1]+" .rp";
   if(m[2]==="pdf") exportPdf(b,sel,"p",fname); else sharePdf(b,sel,"p",fname); });
+/* ===== قسم الموديلات ===== */
+let mdQ="";
+function mdData(){
+  const key=n=>String(n||"").toUpperCase().replace(/[^A-Z0-9]/g,""), M=new Map();
+  st.models.slice().sort((a,b)=>String(a.start||"9999").localeCompare(String(b.start||"9999"))).forEach(m=>{ const k=key(m.name); if(!k) return;
+    const d=M.get(k)||{k,name:String(m.name).trim(),first:m.start||"",last:m.start||"",ords:new Map(),recs:0,pcs:0,gs:new Set(),dl:0,iv:0};
+    const ok="q"+(+m.qty||0), o=d.ords.get(ok)||{q:+m.qty||0,recs:[]}; o.recs.push(m); d.ords.set(ok,o);
+    d.recs++; d.pcs+=+m.qty||0; d.gs.add(String(m.g)); if(Number(m.stage)===6||(m.hist&&m.hist[6])) d.dl++; if(m.inv||m.payBy) d.iv++;
+    if((m.start||"")>d.last) d.last=m.start; M.set(k,d); });
+  return [...M.values()];
+}
+function vMdls(){
+  view.oninput=null; view.onchange=null; view.onclick=null;
+  const L=mdData(), q=mdQ.trim().toUpperCase().replace(/[^A-Z0-9]/g,""), V=q?L.filter(d=>d.k.includes(q)):L;
+  const nO=L.reduce((s,d)=>s+d.ords.size,0), nR=L.reduce((s,d)=>s+d.recs,0), rep2=L.filter(d=>d.ords.size>1).length;
+  const stl=m=>(Number(m.stage)===6||(m.hist&&m.hist[6]))?((m.inv||m.payBy)?'<span style="color:var(--ok)">مفوتر</span>':'<span style="color:#c27a00">مسلَّم · لم يُفوتر</span>'):'<span style="color:var(--mut)">جارٍ</span>';
+  const card=(d,i)=>`<details class="card" style="margin:8px 0;padding:10px 12px"><summary style="cursor:pointer;display:flex;gap:10px;align-items:center;list-style:none"><span style="min-width:28px;height:28px;border-radius:14px;background:var(--line);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:12px">${fa(i+1)}</span><span style="flex:1;min-width:0"><b style="word-break:break-all">${esc(d.name)}</b><small style="display:block;color:var(--mut)">أول بدء ${dm(d.first)} · ${[...d.gs].sort((a,b)=>(+a)-(+b)).map(g=>"G"+esc(g)).join("+")}</small></span><span style="text-align:center;font-size:12px"><b style="font-size:18px;display:block">${fa(d.ords.size)}</b>${d.ords.size>1?"طلبيات":"طلبية"}</span></summary>
+  <div style="margin-top:8px"><div class="note">${fa(d.recs)} موديل منفَّذ · ${fa(d.pcs)} قطعة · مسلَّم ${fa(d.dl)} · مفوتر ${fa(d.iv)}</div>
+  ${[...d.ords.values()].map((o,j)=>`<div style="border-top:1px solid var(--line);padding:6px 0;font-size:13px"><b>طلبية ${fa(j+1)} · ${fa(o.q)} قطعة</b>${o.recs.map(m=>`<div style="display:flex;justify-content:space-between;gap:8px;color:var(--mut);font-size:12.5px"><span>G${esc(m.g)} · ${dm(m.start)}${m.end?" ← "+dm(m.end):""}</span><span>${stl(m)}</span></div>`).join("")}</div>`).join("")}</div></details>`;
+  view.innerHTML=subNav("mdls")+`<div class="kp3" style="display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-bottom:10px"><div class="kt"><b>${fa(L.length)}</b><small>موديل مختلف</small></div><div class="kt"><b>${fa(nO)}</b><small>طلبية</small></div><div class="kt"><b>${fa(rep2)}</b><small>موديل في أكثر من طلبية</small></div><div class="kt"><b>${fa(nR)}</b><small>موديل منفَّذ (سجلات المجموعات)</small></div></div>
+  <input id="mdq" placeholder="🔍 بحث باسم الموديل" value="${esc(mdQ)}" style="width:100%;margin-bottom:6px"><div class="note">الأقدم أولاً · اضغط على الموديل لرؤية طلبياته.</div>${V.map((d,i)=>card(d,L.indexOf(d))).join("")||'<div class="note">لا نتائج.</div>'}`;
+  const qi=document.getElementById("mdq"); if(qi) qi.oninput=e=>{ mdQ=e.target.value; const p=e.target.selectionStart; vMdls(); const n=document.getElementById("mdq"); if(n){ n.focus(); try{ n.setSelectionRange(p,p); }catch(x){} } };
+}
+{ const rt=renderTab; renderTab=function(t){ if(t==="mdls"){ vMdls(); return; } return rt(t); }; SEC.models.splice(3,0,"mdls"); SUBL.mdls="الموديلات"; }
 function mpRe(){ (tab==="menu"?vMenu:vHome)(); const d=document.getElementById("mpc"); if(d) d.scrollIntoView({block:"start"}); }
 view.addEventListener("change",e=>{ const t=e.target; if(tab!=="home"&&tab!=="menu"||!t.dataset||t.dataset.mpsel===undefined) return; const D=mpData(mpK), m=D.tg[+t.dataset.mpsel]; if(m){ m.pay=t.checked?"plan":""; save(); } mpGO=true; mpRe(); });
 view.addEventListener("click",e=>{ if(tab!=="home"&&tab!=="menu") return; const b=e.target.closest("button"); if(!b) return;
