@@ -2729,9 +2729,9 @@ function mdPick(k,cam){ const inp=document.createElement("input"); inp.type="fil
 async function mdView(k){ const v=await IMGDB.get(k); if(!v) return; const o=document.createElement("div"); o.style.cssText="position:fixed;inset:0;z-index:99999;background:rgba(10,14,25,.94);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:12px"; o.innerHTML=`<div style="color:#fff;margin-bottom:8px;font-size:13px;word-break:break-all">${esc((mdData().find(d=>d.k===k)||{}).name||"")}</div><img src="${v}" style="max-width:100%;max-height:82vh;object-fit:contain;border-radius:10px"><button class="btn" style="margin-top:12px">إغلاق ✕</button>`; o.onclick=()=>o.remove(); document.body.appendChild(o); }
 let mdQ="";
 function mdData(){
-  const key=n=>String(n||"").toUpperCase().replace(/[^A-Z0-9]/g,""), M=new Map();
+  const base=n=>String(n||"").split("/")[0].trim(), key=n=>base(n).toUpperCase().replace(/[^A-Z0-9]/g,""), M=new Map();
   st.models.slice().sort((a,b)=>String(a.start||"9999").localeCompare(String(b.start||"9999"))).forEach(m=>{ const k=key(m.name); if(!k) return;
-    const d=M.get(k)||{k,name:String(m.name).trim(),first:m.start||"",last:m.start||"",ords:new Map(),recs:0,pcs:0,gs:new Set(),dl:0,iv:0};
+    const d=M.get(k)||{k,name:base(m.name),first:m.start||"",last:m.start||"",ords:new Map(),recs:0,pcs:0,gs:new Set(),dl:0,iv:0};
     const ok="q"+(+m.qty||0), o=d.ords.get(ok)||{q:+m.qty||0,recs:[]}; o.recs.push(m); d.ords.set(ok,o);
     d.recs++; d.pcs+=+m.qty||0; d.gs.add(String(m.g)); if(Number(m.stage)===6||(m.hist&&m.hist[6])) d.dl++; if(m.inv||m.payBy) d.iv++;
     if((m.start||"")>d.last) d.last=m.start; M.set(k,d); });
