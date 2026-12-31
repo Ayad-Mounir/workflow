@@ -2523,6 +2523,13 @@ view.addEventListener("click",e=>{ const s=e.target.closest("[data-sub]"); if(s)
 /* ---------- بطاقة أداء الشهر (الرئيسية) ---------- */
 let mpK=null, mpG="all", mpGO=false;
 function mpKeys(){ const cur=st.year+"-"+st.month; const ks=Object.keys(st.arch||{}); if(!ks.includes(cur)) ks.push(cur); return ks.sort((a,b)=>{ const x=a.split("-").map(Number), y=b.split("-").map(Number); return (y[0]*12+y[1])-(x[0]*12+x[1]); }); }
+/* طلبيات فواتير هذا الشهر التي ليست ضمن موديلات الشهر (انتهت المجموعة منها في شهر سابق، أو بلا تاريخ بداية): تُحتسب للمجموعة */
+function mpBilled(k,R,tg){ const V={}; (st.invoices||[]).forEach(v=>{ if(v.key===k) V[v.id]=v; });
+  const seen=new Set(R.M.map(r=>(tg[r.i]||{}).uid).filter(Boolean)), out=[];
+  st.models.concat(...Object.keys(st.arch||{}).map(a=>(st.arch[a]||{}).models||[])).forEach(m=>{ if(!m||!m.uid||seen.has(m.uid)) return; seen.add(m.uid);
+    const v=V[m.inv||m.payBy], q=num(m.qty), p=num(m.price); if(!v||!m.g||!q||p===null) return;
+    out.push({i:-1-out.length,g:String(m.g),name:m.name,q,p,amt:q*p,fin:true,auto:true,pay:"done",pd:m.payDate||String(v.at||"").slice(0,10)}); });
+  return out; }
 function mpData(k){
   const cur=st.year+"-"+st.month; let s2=st;
   if(k!==cur){ const a=st.arch[k], p=k.split("-").map(Number); s2=JSON.parse(JSON.stringify(st));
@@ -2535,7 +2542,7 @@ function mpData(k){
   const ex=(s2.charges||[]).map(x=>({n:String(x.name||"").trim(),a:num(x.amount)||0})).filter(x=>x.n||x.a);
   const gm={}; R.M.forEach(r=>{ const g=String(r.g); const o=gm[g]||(gm[g]={g,n:0,q:0,v:0,w:0,fin:0}); o.n++; o.q+=r.q||0; o.v+=(r.p||0)*(r.q||0); o.w+=r.wages||0; if(r.fin) o.fin++; });
   const tg=k===cur?st.models:((st.arch[k]||{}).models||[]);
-  const IVL=(k===cur?st.invoices:((st.arch[k]||{}).invoices))||[]; const mr=R.M.map(r=>{ const m=tg[r.i]||{}, ivid=m.inv||m.payBy, ivv=ivid&&IVL.find(z=>z.id===ivid), auto=!!ivid&&m.pay!=="done"; return {i:r.i,g:String(r.g),name:r.m,q:r.q||0,p:r.p||0,amt:(r.q||0)*(r.p||0),fin:!!r.fin,auto,pay:auto?"done":(m.pay||""),pd:auto?(m.payDate||(ivv&&ivv.at?String(ivv.at).slice(0,10):"")):(m.payDate||"")}; }).filter(x=>!(x.pay==="done"&&/^\d{4}-\d{2}/.test(x.pd)&&x.pd.slice(0,7)<k.split("-")[0]+"-"+String(k.split("-")[1]).padStart(2,"0"))).sort((a,b)=>a.g-b.g||a.i-b.i);
+  const IVL=(k===cur?st.invoices:((st.arch[k]||{}).invoices))||[]; const mr=R.M.map(r=>{ const m=tg[r.i]||{}, ivid=m.inv||m.payBy, ivv=ivid&&IVL.find(z=>z.id===ivid), auto=!!ivid&&m.pay!=="done"; return {i:r.i,g:String(r.g),name:r.m,q:r.q||0,p:r.p||0,amt:(r.q||0)*(r.p||0),fin:!!r.fin,auto,pay:auto?"done":(m.pay||""),pd:auto?(m.payDate||(ivv&&ivv.at?String(ivv.at).slice(0,10):"")):(m.payDate||"")}; }).concat(mpBilled(k,R,tg)).filter(x=>!(x.pay==="done"&&/^\d{4}-\d{2}/.test(x.pd)&&x.pd.slice(0,7)<k.split("-")[0]+"-"+String(k.split("-")[1]).padStart(2,"0"))).sort((a,b)=>a.g-b.g||a.i-b.i);
   const gr=[...new Set(mr.map(x=>x.g))].sort((a,b)=>a-b).map(g=>{ const l=mr.filter(x=>x.g===g); return {g,n:l.length,q:l.reduce((s,x)=>s+x.q,0),v:l.reduce((s,x)=>s+x.amt,0),w:0}; });
   return {R,hw,mw,ex,gr,mr,tg,lbl:MONTHS[+k.split("-")[1]-1]+" "+k.split("-")[0]};
 }
