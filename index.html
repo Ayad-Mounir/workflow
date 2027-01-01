@@ -625,7 +625,7 @@ const ranks = v => v.map(x => 1 + v.filter(y => y > x).length);
 const num = s => { if (s===undefined||s===null) return null; const t=String(s).trim().replace(",","."); if(t==="") return null; const n=Number(t); return isNaN(n)?null:n; };
 const isAbs = s => /^[axAX]$/.test(String(s||"").trim());
 
-function compute(st){
+function compute(st,opt){
   const Y=st.year, Mo=st.month;
   const mS = Date.UTC(Y,Mo-1,1), nD = new Date(Date.UTC(Y,Mo,0)).getUTCDate(), mE = Date.UTC(Y,Mo-1,nD);
   const inM = t => t>=mS && t<=mE;
@@ -639,7 +639,11 @@ function compute(st){
   const M = [], EX = [], TL = [], CAR = [];
   /* شهر مغلق فيه فواتير: يُحسب على الطلبيات المفوترة فقط (الأجور والمصاريف تتوزع عليها)، وغير المفوترة تنتقل للشهر الحالي */
   const RT=Math.max(pd(st.today),(()=>{ try{ return pd((VM&&VM.real&&VM.real.today)||st.today); }catch(e){ return 0; } })(),Date.now()), rtD=new Date(RT), ownInv=new Set((st.invoices||[]).filter(v=>v.key===st.year+"-"+st.month).map(v=>v.id)), CLOSED=mE<Date.UTC(rtD.getUTCFullYear(),rtD.getUTCMonth(),1) && st.models.some(z=>z&&ownInv.has(z.inv||z.payBy));
+  /* صفحات «التقارير» فقط: الطلبية المفوترة في شهر سابق لا تدخل الحساب (تبقى في التتبع والتوقع) */
+  const kn=k=>{ const a=String(k||"").split("-"); return (+a[0])*12+(+a[1]||0); }, curKN=(+st.year)*12+(+st.month), PREV=new Set(), REPM=!!(opt&&opt.rep);
+  if(REPM) (st.invoices||[]).forEach(v=>{ if(v.key&&kn(v.key)<curKN) PREV.add(v.id); });
   st.models.forEach((m,i)=>{
+    if(PREV.size&&PREV.has(m.inv||m.payBy)) return;
     if(CLOSED && !(m.inv||m.payBy)) return;
     const q=num(m.qty), p=num(m.price);
     if(!m.g || !st.groups[m.g] || !q || p===null || !m.start) return;
@@ -1105,7 +1109,7 @@ function stkView(SCR){
  fit(); if(_stkFit){ removeEventListener("resize",_stkFit); if(window.visualViewport) visualViewport.removeEventListener("resize",_stkFit); } _stkFit=fit; addEventListener("resize",_stkFit); if(window.visualViewport) visualViewport.addEventListener("resize",_stkFit); setTimeout(fit,300);
 }
 function isDark(){ const a=document.documentElement.getAttribute("data-theme"); return a?a==="dark":matchMedia("(prefers-color-scheme:dark)").matches; }
-function vQuick(){ const R=compute(st), S=R.M.filter(r=>r.sp!==null), ts=S.reduce((s,r)=>s+r.sp*r.q,0), al=alerts(R), D=cmpData();
+function vQuick(){ const R=compute(st,{rep:1}), S=R.M.filter(r=>r.sp!==null), ts=S.reduce((s,r)=>s+r.sp*r.q,0), al=alerts(R), D=cmpData();
   const btn=(id,sid,l)=>pdfReady()?`<div class="bar"><button class="btn" id="${id}">${l} PDF</button>${window.claude?"":`<button class="btn alt" id="${sid}">مشاركة</button>`}</div>`:'<div class="note">تصدير PDF غير جاهز.</div>';
   view.innerHTML=`<div class="card"><b>تقرير اليوم</b><div class="note">الحضور والغياب، الطلبيات الجارية والعالقة، التنبيهات.</div>${btn("dypdf","dyshare","تقرير اليوم")}</div><div class="card"><b>تقرير نهاية الشهر</b><div class="note">الأرقام الرئيسية، المقارنة بالشهر السابق، أفضل وأضعف الموديلات.</div>${btn("mepdf","meshare","تقرير نهاية الشهر")}</div><div id="dypg" style="display:none">${brand(R,dayPage(R,ts,al))}</div><div id="mepg" style="display:none">${brand(R,monthPage(R,D))}</div>`;
   view.oninput=null; view.onchange=null; view.onclick=e=>{ const i=e.target.id, iso=new Date(R.TODAY).toISOString().slice(0,10), fm="تقرير_نهاية_الشهر_"+st.year+"-"+st.month+".pdf", fd="تقرير_اليوم_"+iso+".pdf";
@@ -1137,7 +1141,7 @@ function profitPage(R,rows,T){
 }
 function vProfit(){
   if(pF==="bill") pF="all";
-  const R=compute(st), all=profitRows(R), q=x=>pF==="all"?true:pF==="fin"?x.r.fin:pF==="open"?!x.r.fin:x.bill, rows=all.filter(q), T=profitTotals(R,rows,pF==="all");
+  const R=compute(st,{rep:1}), all=profitRows(R), q=x=>pF==="all"?true:pF==="fin"?x.r.fin:pF==="open"?!x.r.fin:x.bill, rows=all.filter(q), T=profitTotals(R,rows,pF==="all");
   const cnt=v=>new Set(all.filter(x=>v==="all"?true:v==="fin"?x.r.fin:v==="open"?!x.r.fin:x.bill).map(x=>pk(x))).size, chip=(v,l)=>`<button class="sc ${pF===v?"c":""}" data-pf="${v}">${l} (${fa(cnt(v))})</button>`;
   let pcards=[]; try{ pcards=ocCards().cards; }catch(e){} const pn=v=>String(v==null?"":v).trim().toLowerCase();
   const pk=x=>{ const m=st.models[x.r.i]||{}, c=pcards.find(z=>(m.uid&&z.mid===m.uid)||(m.cid&&z.id===m.cid)); return c?"c:"+c.id:"n:"+pn(x.r.m)+"|"+x.r.q; };
@@ -1780,7 +1784,7 @@ function brand(R,html){
   return html.replace(/<div class="rp">/g,()=>{ i++; return `<div class="rp"><div class="rh"><b>ST CREATIVA BY Z SARL A.U</b><span>طنجة &nbsp;|&nbsp; تقرير الأداء الشهري – ${mLabel()}</span></div><div class="rf"><span>تاريخ الإصدار ${dt}</span><span>صفحة <bdi dir="ltr">${i} / ${n}</bdi></span></div>`; });
 }
 function vReport(){
-  const R=compute(st);
+  const R=compute(st,{rep:1});
   if(rMode==="group" && !R.G.includes(rSel)) rSel=R.G.find(g=>R.M.some(r=>r.g===g)||(R.CAR||[]).some(r=>r.g===g))||"";
   if(rMode==="model" && !R.M.some(r=>String(r.i)===rSel)) rSel=R.M.length?String(R.M[0].i):"";
   const sel = rMode==="group" ? `<select id="rsel">${R.G.filter(g=>R.M.some(r=>r.g===g)||(R.CAR||[]).some(r=>r.g===g)).map(g=>`<option value="${g}" ${g===rSel?"selected":""}>G${g} – ${esc(GN(g))}</option>`).join("")}</select>`
@@ -1796,7 +1800,7 @@ function vReport(){
 /* ---------- تقرير: صفحة واحدة (الموجود فعلاً + المتوقع) ---------- */
 let oneG="all";
 function vOne(){
-  const R=compute(st), Z=sumRes(R), all=profitRows(R), rows=all.filter(x=>x.r&&!x.tail||x.tail), fx0=n=>fa(n), sg=n=>(n<0?"−":"+")+fa(Math.abs(n));
+  const R=compute(st,{rep:1}), Z=sumRes(R), all=profitRows(R), rows=all.filter(x=>x.r&&!x.tail||x.tail), fx0=n=>fa(n), sg=n=>(n<0?"−":"+")+fa(Math.abs(n));
   const fin=all.filter(x=>x.r.fin&&x.sale!==null), gpF=fin.reduce((a,x)=>a+x.gp,0), wgF=Z.closed?0:Math.max(0,Z.done.cost-gpF);
   const nDays=R.nD||30, dayN=Math.max(0,Math.min(nDays,Math.floor((R.TODAY-R.mS)/DAY)+1)), pct=Z.closed||Z.ended?100:Math.round(100*dayN/nDays);
   const IV=((VM&&VM.on&&VM.real)?VM.real.invoices:st.invoices)||[]; let sInv=0,sPaid=0,sale=0; all.forEach(x=>{ sale+=x.sale||0; const m=st.models[x.r.i]||{}, id=m.inv||m.payBy, v=id&&IV.find(z=>z.id===id); if(v){ sInv+=x.sale||0; if(v.paid) sPaid+=x.sale||0; } });
@@ -2434,11 +2438,11 @@ function qtBody(R){ const cur=st.year+"-"+st.month, keys=qtKeys(), q=QT.q.trim()
   const page=`<div class="rp"><h1>${esc(gl)}</h1><div class="sub">${fa(all.length)} موديل · ${fa(tq)} قطعة</div><table><tr><th>الموديل</th><th>الحالة</th><th>المرحلة</th><th>العدد</th><th>ثمن المجموعة</th><th>ثمن الإنتاج</th><th>النهاية</th><th>التسليم</th><th>الفاتورة</th></tr>${rows}</table></div>`;
   return sumH+chips+`<div class="row" style="margin:4px 0"><button class="btn alt" data-qa="wa">مشاركة نص</button><button class="btn alt" data-qa="pdf">PDF</button></div>`+(shown.map(x=>qtCard(x,false)).join("")||'<div class="note">لا موديلات</div>')+`<div id="qtpg" style="display:none">${brand(R,page)}</div>`; }
 const qtD=t=>{ const d=new Date(t); return String(d.getUTCDate()).padStart(2,"0")+"/"+String(d.getUTCMonth()+1).padStart(2,"0"); };
-function vQTask(){ const R=compute(st), keys=qtKeys(); if(!keys.includes(QT.m)) QT.m=keys[0];
+function vQTask(){ const R=compute(st,{rep:1}), keys=qtKeys(); if(!keys.includes(QT.m)) QT.m=keys[0];
   const gs=[...new Set(qtList(R,QT.m).map(x=>x.g))].sort((a,b)=>(a===""?1:b===""?-1:a-b)); if(!gs.map(String).includes(String(QT.g))) QT.g=gs.length?String(gs[0]):"";
   const gcnt=g=>qtList(R,QT.m).filter(x=>String(x.g)===String(g)).length;
   view.innerHTML=`<div class="card"><b>⚡ مهام سريعة</b><div class="row" style="margin-top:6px"><label>الشهر<select id="qm">${keys.map(k=>`<option value="${k}" ${k===QT.m?"selected":""}>${k===keys[0]?mLabel()+" (الحالي)":qtMl(k)}</option>`).join("")}</select></label><label>بحث (كل الأشهر)<input id="qs" type="search" placeholder="اسم موديل أو مسؤول…" value="${esc(QT.q)}"></label></div><div class="chips" id="qgc" style="margin:6px 0;${QT.q.trim()?"opacity:.4":""}">${gs.map(g=>`<button class="chip ${String(g)===String(QT.g)?"on":""}" data-qg="${g}">${g===""?"بدون مجموعة":"G"+g+" "+esc(GN(g))} · ${gcnt(g)}</button>`).join("")}</div><div id="qtl">${qtBody(R)}</div></div>`;
-  const upd=()=>{ const el=view.querySelector("#qtl"); if(el) el.innerHTML=qtBody(compute(st)); const gc=view.querySelector("#qgc"); if(gc) gc.style.opacity=QT.q.trim()?".4":""; };
+  const upd=()=>{ const el=view.querySelector("#qtl"); if(el) el.innerHTML=qtBody(compute(st,{rep:1})); const gc=view.querySelector("#qgc"); if(gc) gc.style.opacity=QT.q.trim()?".4":""; };
   view.oninput=e=>{ if(e.target.id==="qs"){ QT.q=e.target.value; upd(); } };
   view.onchange=e=>{ if(e.target.id==="qm"){ QT.m=e.target.value; QT.g=""; qtSave(); vQTask(); } };
   view.onclick=e=>{ const t=e.target.closest("[data-qf],[data-qg],[data-qa],[data-qo]"); if(!t) return; if(t.dataset.qo){ window._stkOpen=t.dataset.qo; return go("cutting"); }
@@ -2455,7 +2459,7 @@ function chCols(items,o){ o=o||{}; if(!items.length) return '<div class="note">�
   return `<div style="overflow-x:auto;direction:ltr"><svg viewBox="0 0 ${W} ${H}" width="100%" style="min-width:${Math.min(W,520)}px;color:var(--ink,#222)">${g}</svg></div>`; }
 function chRows(items,o){ o=o||{}; if(!items.length) return '<div class="note">لا بيانات كافية</div>'; const mx=Math.max(o.max||0,o.target||0,...items.map(i=>Math.abs(i.v)),1e-9);
   return items.map(it=>`<div style="margin:7px 0"><div class="wn" style="padding:0 0 3px"><span>${it.l}</span><b>${it.t}</b></div><div style="position:relative;height:12px;background:var(--line);border-radius:6px"><i style="position:absolute;right:0;top:0;height:12px;max-width:100%;width:${Math.max(1.5,100*Math.abs(it.v)/mx)}%;border-radius:6px;background:${it.c||"var(--acc,#1F2A44)"}"></i>${o.target?`<b style="position:absolute;top:-3px;bottom:-3px;right:${100*o.target/mx}%;border-right:2px dashed var(--warn)"></b>`:""}</div></div>`).join("")+(o.target?`<div class="note">الخط المتقطع = ${o.targetL||"الهدف"} (${fa(o.target)})</div>`:""); }
-const chC={}; const chR=k=>{ if(k===st.year+"-"+st.month) return compute(st); const c=chC[k]; if(c&&Date.now()-c.t<20000) return c.R; const R=qtArchR(k); chC[k]={t:Date.now(),R}; return R; };
+const chC={}; const chR=k=>{ if(k===st.year+"-"+st.month) return compute(st,{rep:1}); const c=chC[k]; if(c&&Date.now()-c.t<20000) return c.R; const R=qtArchR(k); chC[k]={t:Date.now(),R}; return R; };
 { try{ const o=JSON.parse(localStorage.getItem("ch-v1")||"{}"); if(o.t) chT=o.t; if(o.p) chP=o.p; }catch(_){} }
 function chLine(series,nD){ const W=340,H=180,pl=8,pb=24,pt=22; const all=series.flatMap(x=>x.pts.map(p=>p[1])), mx=Math.max(...all,1), X=d=>pl+(d-1)*(W-2*pl)/Math.max(1,nD-1), Y=v=>H-pb-(v/mx)*(H-pb-pt); let g=`<line x1="${pl}" x2="${W-pl}" y1="${H-pb}" y2="${H-pb}" stroke="var(--line)"/>`;
   [1,Math.round(nD/2),nD].forEach(d=>{ g+=`<text x="${X(d)}" y="${H-8}" text-anchor="middle" font-size="10" fill="var(--mut)">${d}</text>`; });
@@ -2522,7 +2526,7 @@ function vCharts(){ const keys=qtKeys(); if(!keys.includes(chM)) chM=keys[0]; co
   view.oninput=null; view.onchange=e=>{ if(e.target.id==="chm"){ chM=e.target.value; vCharts(); } if(e.target.id==="chp"){ chP=e.target.value; vCharts(); } };
   view.onclick=e=>{ const t=e.target.closest("[data-ct]"); if(t){ chT=t.dataset.ct; vCharts(); return; } const f="رسوم_"+nm+".pdf"; if(e.target.id==="chpdf") exportPdf(e.target,"#chpg .rp","p",f); if(e.target.id==="chshare") sharePdf(e.target,"#chpg .rp","p",f); }; }
 let homeAll=false, showSum=false;
-function vHome(){ const R=compute(st), S=R.M.filter(r=>r.sp!==null), tp=S.reduce((s,r)=>s+r.pf*r.q,0), ts=S.reduce((s,r)=>s+r.sp*r.q,0), op=R.M.filter(r=>!r.fin), al=alerts(R), P=homeParts(R,ts,al);
+function vHome(){ const R=compute(st,{rep:1}), S=R.M.filter(r=>r.sp!==null), tp=S.reduce((s,r)=>s+r.pf*r.q,0), ts=S.reduce((s,r)=>s+r.sp*r.q,0), op=R.M.filter(r=>!r.fin), al=alerts(R), P=homeParts(R,ts,al);
   const kt=(l,v,c)=>`<div class="kt"><small>${l}</small><b class="${c||""}">${v}</b></div>`;
   view.innerHTML=`${P.top}<div class="kts">${kt("أجور الشهر",fa(R.WAGES)+" د")}${kt("موديلات منتهية",fa(R.M.length-op.length)+`<small>${fa(R.TQ)} قطعة</small>`)}${kt("موديلات جارية",fa(op.length)+`<small>${fa(op.reduce((s,r)=>s+r.q,0))} قطعة</small>`)}${kt("قيمة الجارية",fa(R.MoOn)+" د")}</div>${P.groups}${homeCharts(R)}<details class="card"><summary><b>ما يجب أداؤه</b></summary>${(()=>{ const gr=R.WAGES, adv=R.WK.reduce((s,w)=>s+w.av,0), net=gr-adv, paidG=R.M.filter(r=>{ const m=st.models[r.i]||{}; return r.fin&&(m.inv||m.payBy||mpLive(m).pay==="done"); }).reduce((a,r)=>a+r.q*r.p,0), due=R.TC+net+R.TM-paidG, row=(l,v,x)=>`<div class="wn" style="padding:6px 0;${x||""}"><span>${l}</span><b>${fa(v)} د</b></div>`;
   return row("المصاريف الثابتة",R.TC)+row("أجور العمال (إجمالي)",gr)+row("مجموع السلفات (تُخصم)",adv)+row("أجور المجموعات المنتهية",R.TM)+row("منها مؤدّى (يُطرح)",paidG)+row("المجموع المستحق الآن",due,"border-top:2px solid var(--line);font-size:17px;margin-top:4px")+row("أجور المجموعات غير المنتهية (لم تُستحق بعد)",R.MoOn,"color:var(--mut)"); })()}</details>
@@ -2600,7 +2604,7 @@ function qrCard(R){
   <div class="bar" style="margin-top:8px">${btn("qallpdf","📄 طباعة الكل PDF")}</div>
   <div id="qpg" style="display:none">${SEC5.map(s=>`<div id="qp${s.k}">${brand(R,s.page)}</div>`).join("")}<div id="qpall">${brand(R,SEC5.map(s=>s.page).join(""))}</div></div></div>`;
 }
-{ const f=vQuick; vQuick=function(){ f(); const R=compute(st), first=view.querySelector(".card"); if(first) first.insertAdjacentHTML("beforebegin",qrCard(R)); }; }
+{ const f=vQuick; vQuick=function(){ f(); const R=compute(st,{rep:1}), first=view.querySelector(".card"); if(first) first.insertAdjacentHTML("beforebegin",qrCard(R)); }; }
 view.addEventListener("click",e=>{ if(tab!=="quick") return; const b=e.target.closest("button"); if(!b) return;
   if(b.dataset.qg!==undefined){ qG=b.dataset.qg; vQuick(); const d=document.getElementById("qrc"); if(d) d.scrollIntoView({block:"start"}); return; }
   const m=/^q([A-E]|all)pdf$/.exec(b.id||""); if(!m) return; const k=m[1], g=qG==="all"?"كل_المجموعات":"G"+qG, nm={A:"ثمن_المجموعة_"+g,B:"ثمن_البيع_"+g,C:"عمال_الساعات",D:"عمال_الأجور",E:"المصاريف",all:"تقرير_سريع_"+g}[k];
