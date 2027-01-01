@@ -721,6 +721,11 @@ function compute(st){
   });
 
   // ---- forecast of end dates
+  /* إنجاز الطلبية المنقولة من الشهر السابق: يُحفظ عند الانتقال (carry.pr)، وللنقل القديم يُقدَّر بمحاكاة الشهر السابق */
+  let _prevR=undefined;
+  const carPr=r=>{ const m=st.models[r.i], c=m&&m.carry; if(!m||m.end||!(r.a<mS)) return 0; if(c&&c.ym===Y*12+Mo-1&&typeof c.pr==="number") return Math.max(0,Math.min(1,c.pr));
+    if(_prevR===undefined){ _prevR=null; try{ const py=Mo===1?Y-1:Y, pm=Mo===1?12:Mo-1, a=st.arch&&st.arch[py+"-"+pm]; if(a&&a.w){ const s2=JSON.parse(JSON.stringify(st)); s2.year=py; s2.month=pm; s2.workers=JSON.parse(JSON.stringify(a.w)); if(a.groups) s2.groups=JSON.parse(JSON.stringify(a.groups)); s2.heads=a.heads||{}; if(a.charges) s2.charges=a.charges; s2.monthly=a.monthly||[]; s2.models.forEach(x=>{ delete x.carry; delete x.inv; delete x.payBy; }); s2.today=py+"-"+String(pm).padStart(2,"0")+"-"+String(new Date(Date.UTC(py,pm,0)).getUTCDate()).padStart(2,"0"); _prevR=compute(s2); } }catch(e){ _prevR=null; } }
+    const q=_prevR&&_prevR.M.find(x=>x.i===r.i); return q&&typeof q.psim==="number"?q.psim:0; };
   const FC = new Map();
   G.forEach(g=>{
     const L=M.filter(r=>r.g===g && !r.fin).sort((x,y)=>x.a-y.a||x.i-y.i); if(!L.length) return;
@@ -733,7 +738,7 @@ function compute(st){
     const rate=av*st.target;
     // محاكاة يومية من الغد: السعة اليومية = العمال × الهدف؛ تُصرف على الطلبيات حسب ترتيب البداية، ولا تدخل طلبية قبل تاريخ بدايتها؛ والمتبقي = (1 - الإنجاز) × المبلغ
     // الإنجاز المقدَّر بلا "المنجز": نفس المحاكاة من بداية الشهر حتى اليوم بعدد العمال المسجَّل كل يوم (الأقدم أولاً)
-    const cons=new Map(); L.forEach(r=>cons.set(r.i,0));
+    const cons=new Map(); L.forEach(r=>cons.set(r.i,Math.min(r.q*r.p,carPr(r)*r.q*r.p)));
     rng(Math.max(a0,mS),Math.min(TODAY,mE)).forEach(t=>{ let cap=dw(t)*hc(g,t)*st.target; if(!(cap>0)) return;
       L.forEach(r=>{ if(r.a>t||cap<=0) return; const base=r.q*r.p, u=Math.min(cap,base-cons.get(r.i)); if(u>0){ cons.set(r.i,cons.get(r.i)+u); cap-=u; } }); });
     const rem=new Map(); L.forEach(r=>{ const base=r.q*r.p, pr=(r.done!==null&&r.done>0)?Math.min(1,r.done/r.q):(base>0?Math.min(1,cons.get(r.i)/base):0); r.psim=pr; rem.set(r.i,(1-pr)*base); });
@@ -806,8 +811,8 @@ function compute(st){
   // ---- توقع الربح للموديلات الجارية/التي لم تبدأ: المتحقق حتى اليوم + المتبقي بمعدل المجموعة التاريخي
   const hr=L=>{ const f=L.filter(x=>x.fin&&x.p>0), b=f.reduce((s,x)=>s+x.p*x.q,0); return b>0?f.reduce((s,x)=>s+(x.add+x.oh)*x.q,0)/b:null; };
   const hAll=hr(M);
-  M.forEach(r=>{ if(r.fin) return; const h=hr(M.filter(x=>x.g===r.g)), ratio=h!==null?h:hAll; r.fcRatio=ratio; r.prog=null; if(ratio===null) return;
-    const base=r.q*r.p; r.prog=(r.done!==null&&r.done>0)?Math.min(1,r.done/r.q):(base>0?(r.psim!==undefined?r.psim:Math.min(1,r.wdv*st.target/base)):0);
+  M.forEach(r=>{ if(r.fin) return; const h=hr(M.filter(x=>x.g===r.g)), ratio=h!==null?h:hAll; r.fcRatio=ratio; r.prog=null;
+    const base=r.q*r.p; r.prog=(r.done!==null&&r.done>0)?Math.min(1,r.done/r.q):(base>0?(r.psim!==undefined?r.psim:Math.min(1,r.wdv*st.target/base)):0); if(ratio===null) return;
     r.fullAct=r.full; r.full=r.full+(1-r.prog)*ratio*r.p;
     if(r.sp!==null){ r.pf=r.sp-r.full; r.pc=100*r.pf/r.sp; } });
 
@@ -1501,7 +1506,7 @@ function monthChecks(){ const R=compute(st), L=[]; let emp=0, who=new Set();
   if(!bkToday()) L.push("لم تحفظ نسخة احتياطية اليوم");
   return L; }
 function switchMonth(ny,nm){ st.arch=st.arch||{}; const ok=st.year+"-"+st.month, nk=ny+"-"+nm; if(ok===nk) return;
-  const R0=compute(st); if(ny*12+nm>st.year*12+st.month){ const mEnd0=R0.mS+(R0.nD-1)*DAY; R0.M.concat(R0.TL||[]).forEach(r=>{ const mm0=st.models[r.i]||{}, und=r.fin&&!(Number(mm0.stage)===6&&(mm0.hist&&mm0.hist[6]||mm0.stageDate)&&pd((mm0.hist&&mm0.hist[6])||mm0.stageDate)<=mEnd0); if(!r.fin||r.b>mEnd0||und){ const m=st.models[r.i]; if(m) m.carry={ym:st.year*12+st.month,w:r.wages||0,wm:r.wagesM||0,o:r.ohAcc||0}; } }); }
+  const R0=compute(st); if(ny*12+nm>st.year*12+st.month){ const mEnd0=R0.mS+(R0.nD-1)*DAY; R0.M.concat(R0.TL||[]).forEach(r=>{ const mm0=st.models[r.i]||{}, und=r.fin&&!(Number(mm0.stage)===6&&(mm0.hist&&mm0.hist[6]||mm0.stageDate)&&pd((mm0.hist&&mm0.hist[6])||mm0.stageDate)<=mEnd0); if(!r.fin||r.b>mEnd0||und){ const m=st.models[r.i]; if(m) m.carry={ym:st.year*12+st.month,w:r.wages||0,wm:r.wagesM||0,o:r.ohAcc||0,pr:(r.fin?0:(typeof r.psim==="number"?r.psim:0))}; } }); }
   allM(R0).forEach(r=>{ const m=st.models[r.i]; if(m&&(m.stage===undefined||m.stage==="")){ const si=stageInfo(r,R0); m.stage=si.k; if(si.k>=2&&si.k<=5&&!m.stageDate&&r.b) m.stageDate=new Date(r.b).toISOString().slice(0,10); } });
   const delIdx=new Set(allM(R0).filter(r=>stageInfo(r,R0).k===DLV&&(st.models[r.i]||{}).inv).map(r=>r.i));
   st.arch[ok]={w:JSON.parse(JSON.stringify(st.workers)),groups:JSON.parse(JSON.stringify(st.groups)),hours:st.workers.map(w=>({n:w.name,h:w.hours||{},a:w.advance})),heads:st.heads,charges:st.charges,monthly:JSON.parse(JSON.stringify(st.monthly||[])),models:(()=>{ const ix=new Set(delIdx); R0.M.forEach(r=>{ if(r.fin) ix.add(r.i); }); return JSON.parse(JSON.stringify(st.models.filter((m,i)=>ix.has(i)))); })()};
