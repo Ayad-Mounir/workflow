@@ -2574,6 +2574,13 @@ function mpBilled(k,R,tg){ const V={}; (st.invoices||[]).forEach(v=>{ if(v.key==
   return out; }
 /* الطلبية المؤدّاة بفاتورة تُحتسب في شهر الفاتورة فقط؛ النسخة الحية للموديل هي المرجع */
 function mpInMonth(k,m){ if(!m) return true; const L=(m.uid&&st.models.find(z=>z.uid===m.uid))||m; if(!L.payBy&&!m.payBy) return true; const v=(st.invoices||[]).find(z=>z.id===(L.payBy||m.payBy)); return !v||v.key===k; }
+/* حالة الأداء واحدة لكل نسخ الموديل (الحالية + أرشيف الشهور) */
+function mpCopies(m){ if(!m) return []; if(!m.uid) return [m]; return [m].concat((st.models||[]),...Object.values(st.arch||{}).map(a=>(a&&a.models)||[])).filter((z,i)=>z&&(i===0||z.uid===m.uid)); }
+function mpLive(m){ if(m.pay==="done") return m; const d=mpCopies(m).find(z=>z.pay==="done"); return d?{...m,pay:"done",payDate:d.payDate||""}:m; }
+function mpSet(m,pay,date){ mpCopies(m).forEach(z=>{ z.pay=pay; if(date!==undefined) z.payDate=date; }); }
+/* طلبيات أنهتها المجموعة في شهر سابق ولم تُفوتر ولم تُؤدَّ: تبقى مستحقة في الشهر الحالي */
+function mpCarried(R,tg){ return (R.EX||[]).filter(e=>e.b!==null&&e.b<R.mS).map(e=>{ const m=mpLive(tg[e.i]||{}), p=num(m.price)||0; if(m.inv||m.payBy||(m.pay==="done"&&!m.payDate)) return null;
+    return {carry:true,billed:false,i:e.i,g:String(e.g),name:e.m,q:e.q||0,p,amt:(e.q||0)*p,fin:true,auto:false,pay:m.pay||"",pd:m.payDate||""}; }).filter(Boolean); }
 function mpData(k){
   const cur=st.year+"-"+st.month; let s2=st;
   if(k!==cur){ const a=st.arch[k], p=k.split("-").map(Number); s2=JSON.parse(JSON.stringify(st));
@@ -2586,7 +2593,7 @@ function mpData(k){
   const ex=(s2.charges||[]).map(x=>({n:String(x.name||"").trim(),a:num(x.amount)||0})).filter(x=>x.n||x.a);
   const gm={}; R.M.forEach(r=>{ const g=String(r.g); const o=gm[g]||(gm[g]={g,n:0,q:0,v:0,w:0,fin:0}); o.n++; o.q+=r.q||0; o.v+=(r.p||0)*(r.q||0); o.w+=r.wages||0; if(r.fin) o.fin++; });
   const tg=k===cur?st.models:((st.arch[k]||{}).models||[]);
-  const IVL=st.invoices||[]; const mr=R.M.map(r=>{ const m=tg[r.i]||{}, ivid=m.inv||m.payBy, ivv=ivid&&IVL.find(z=>z.id===ivid), auto=!!ivid&&m.pay!=="done"; return {billed:!!(m.payBy&&IVL.some(z=>z.id===m.payBy)),i:r.i,g:String(r.g),name:r.m,q:r.q||0,p:r.p||0,amt:(r.q||0)*(r.p||0),fin:!!r.fin,auto,pay:auto?"done":(m.pay||""),pd:auto?(m.payDate||(ivv&&ivv.at?String(ivv.at).slice(0,10):"")):(m.payDate||"")}; }).filter(x=>mpInMonth(k,tg[x.i])).concat(mpBilled(k,R,tg)).filter(x=>x.billed||!(x.pay==="done"&&/^\d{4}-\d{2}/.test(x.pd)&&x.pd.slice(0,7)<k.split("-")[0]+"-"+String(k.split("-")[1]).padStart(2,"0"))).sort((a,b)=>a.g-b.g||a.i-b.i);
+  const IVL=st.invoices||[]; const mr=R.M.map(r=>{ const m=mpLive(tg[r.i]||{}), ivid=m.inv||m.payBy, ivv=ivid&&IVL.find(z=>z.id===ivid), auto=!!ivid&&m.pay!=="done"; return {billed:!!(m.payBy&&IVL.some(z=>z.id===m.payBy)),i:r.i,g:String(r.g),name:r.m,q:r.q||0,p:r.p||0,amt:(r.q||0)*(r.p||0),fin:!!r.fin,auto,pay:auto?"done":(m.pay||""),pd:auto?(m.payDate||(ivv&&ivv.at?String(ivv.at).slice(0,10):"")):(m.payDate||"")}; }).filter(x=>mpInMonth(k,tg[x.i])).concat(mpBilled(k,R,tg),k===cur?mpCarried(R,tg):[]).filter(x=>x.billed||!(x.pay==="done"&&/^\d{4}-\d{2}/.test(x.pd)&&x.pd.slice(0,7)<k.split("-")[0]+"-"+String(k.split("-")[1]).padStart(2,"0"))).sort((a,b)=>a.g-b.g||a.i-b.i);
   const gr=[...new Set(mr.map(x=>x.g))].sort((a,b)=>a-b).map(g=>{ const l=mr.filter(x=>x.g===g); return {g,n:l.length,q:l.reduce((s,x)=>s+x.q,0),v:l.reduce((s,x)=>s+x.amt,0),w:0}; });
   return {R,hw,mw,ex,gr,mr,tg,lbl:MONTHS[+k.split("-")[1]-1]+" "+k.split("-")[0]};
 }
@@ -2596,7 +2603,7 @@ function mpSections(D){
   const Cr=D.hw.map(x=>`<tr><td class="l">${esc(x.n)||"—"}</td><td>${fa(x.d)}</td><td>${fa(x.h,1)}</td><td>${fa(x.rate,2)}</td><td>${f(x.gross)}</td><td>${f(x.adv)}</td><td>${f(x.net)}</td></tr>`).join("");
   const gf=D.gr.filter(x=>mpG==="all"||x.g===mpG), mf=D.mr.filter(x=>mpG==="all"||x.g===mpG);
   const G_q=gf.reduce((s,x)=>s+x.q,0), G_v=gf.reduce((s,x)=>s+x.v,0), G_w=gf.reduce((s,x)=>s+x.w,0);
-  const st_=x=>x.pay==="done"?"✅ مؤدّى "+esc(x.pd)+(x.auto?" (مفوتر)":""):x.pay==="plan"?"⏳ مبرمج للأداء":x.fin?"غير مؤدّى":"غير مؤدّى · جارية";
+  const st_=x=>x.pay==="done"?"✅ مؤدّى "+esc(x.pd)+(x.auto?" (مفوتر)":""):x.pay==="plan"?"⏳ مبرمج للأداء":x.carry?"غير مؤدّى · من شهر سابق":x.fin?"غير مؤدّى":"غير مؤدّى · جارية";
   const sel=mf.filter(x=>x.pay==="plan"), selT=sel.reduce((s,x)=>s+x.amt,0), doneT=mf.filter(x=>x.pay==="done").reduce((s,x)=>s+x.amt,0), dueT=mf.filter(x=>x.pay!=="done").reduce((s,x)=>s+x.amt,0);
   const Mr2=mf.map(x=>`<tr><td>G${x.g}</td><td class="l">${esc(x.name)}</td><td>${f(x.q)}</td><td>${fa(x.p,2)}</td><td>${f(x.amt)}</td><td>${st_(x)}</td></tr>`).join("");
   const gl=mpG==="all"?"كل المجموعات":"G"+mpG;
@@ -2623,7 +2630,7 @@ function mpSections(D){
   const Et=T(["البند","المبلغ"],Er,tot(1,f(E_t))), Mt=T(["العامل","الأجر"],Mr,tot(1,f(M_t)));
   return [
    {k:"C",t:"أداء عمال الساعات",tot:fa(C_h,1)+" س",info:fa(D.hw.length)+" عامل · صافي "+f(C_n)+" د",tbl:Ct},
-   {k:"G",t:"أداء المجموعات",tot:f(G_v)+" د",info:gl+" · "+f(G_q)+" قطعة",tbl:Gui,pg:Gt},
+   {k:"G",t:"أداء المجموعات",tot:f(G_v)+" د",info:gl+" · "+f(G_q)+" قطعة"+(mf.some(x=>x.carry)?" · منها من شهر سابق "+f(mf.filter(x=>x.carry).reduce((s,x)=>s+x.amt,0))+" د":""),tbl:Gui,pg:Gt},
    {k:"E",t:"أداء المصاريف",tot:f(E_t)+" د",info:fa(D.ex.length)+" بند",tbl:Et},
    {k:"M",t:"أداء عمال الشهر (الأجور)",tot:f(M_t)+" د",info:fa(D.mw.length)+" عامل",tbl:Mt}
   ].map(x=>({...x,page:x.k==="G"?GPG.join(""):P(x.t,x.tbl)}));
@@ -2645,7 +2652,7 @@ mpCard=function(){
   const ks=mpKeys(), cur=st.year+"-"+st.month; if(!mpK||!ks.includes(mpK)) mpK=cur;
   let D; try{ D=mpData(mpK); }catch(e){ console.error(e); return ""; }
   const pk=ks[ks.indexOf(mpK)+1]; let P=null; try{ if(pk) P=mpData(pk); }catch(e){}
-  const sm=(X,mk)=>{ const h=X.hw.reduce((s,x)=>s+x.h,0), hg=X.hw.reduce((s,x)=>s+x.gross,0), mw=X.mw.reduce((s,x)=>s+x.a,0), ex=X.ex.reduce((s,x)=>s+x.a,0), q=X.gr.reduce((s,x)=>s+x.q,0), v=X.gr.reduce((s,x)=>s+x.v,0), sl=X.mr.reduce((s,x)=>{ if(x.i<0&&x.billed) return s+(x.sp||0)*x.q; const r=X.R.M.find(z=>z.i===x.i); return s+((r&&r.sp!==null&&r.sp!==undefined?r.sp:0)*x.q); },0), cost=v+hg+mw+ex, om={}; const _b=x=>String(x.name||"").toLowerCase().replace(/[\s_\-]+/g,"")+"|"+(x.q||0), _c=x=>String(((X.tg||[])[x.i]||{}).cid||""); const kk={}; X.mr.filter(x=>_c(x)).forEach(x=>{ const k=_b(x)+"|"+_c(x); kk[x.i]=k; om[k]=Math.max(om[k]||0,x.q||0); }); X.mr.filter(x=>!_c(x)).forEach(x=>{ const bs=_b(x)+"|", k=Object.keys(om).find(z=>z.indexOf(bs)===0)||bs; kk[x.i]=k; om[k]=Math.max(om[k]||0,x.q||0); }); const od={}; X.mr.forEach(x=>{ const m=(X.tg||[])[x.i]||{}, o=od[kk[x.i]]||(od[kk[x.i]]={a:null,d:null,ok:true}); if(m.start&&(o.a===null||m.start<o.a)) o.a=m.start; const ds=Number(m.stage)===6?((m.hist&&m.hist[6])||m.stageDate||""):""; if(ds){ if(o.d===null||ds>o.d) o.d=ds; } else o.ok=false; }); const dl0=Object.values(od).filter(o=>o.ok&&o.a&&o.d&&String(o.d).slice(0,7)===mk&&o.d>=o.a).map(o=>Math.round((Date.parse(o.d)-Date.parse(o.a))/864e5)), dn=dl0.length, da=dn?dl0.reduce((a,c)=>a+c,0)/dn:null; const on=Object.keys(om).length, oq=Object.values(om).reduce((a,b)=>a+b,0); return {h,hg,mw,ex,q,v,sl,cost,on,oq,dn,da,net:sl-cost}; };
+  const sm=(X0,mk)=>{ const mrP=X0.mr.filter(x=>!x.carry), X={...X0,mr:mrP,gr:[{q:mrP.reduce((s,x)=>s+x.q,0),v:mrP.reduce((s,x)=>s+x.amt,0)}]}; const h=X.hw.reduce((s,x)=>s+x.h,0), hg=X.hw.reduce((s,x)=>s+x.gross,0), mw=X.mw.reduce((s,x)=>s+x.a,0), ex=X.ex.reduce((s,x)=>s+x.a,0), q=X.gr.reduce((s,x)=>s+x.q,0), v=X.gr.reduce((s,x)=>s+x.v,0), sl=X.mr.reduce((s,x)=>{ if(x.i<0&&x.billed) return s+(x.sp||0)*x.q; const r=X.R.M.find(z=>z.i===x.i); return s+((r&&r.sp!==null&&r.sp!==undefined?r.sp:0)*x.q); },0), cost=v+hg+mw+ex, om={}; const _b=x=>String(x.name||"").toLowerCase().replace(/[\s_\-]+/g,"")+"|"+(x.q||0), _c=x=>String(((X.tg||[])[x.i]||{}).cid||""); const kk={}; X.mr.filter(x=>_c(x)).forEach(x=>{ const k=_b(x)+"|"+_c(x); kk[x.i]=k; om[k]=Math.max(om[k]||0,x.q||0); }); X.mr.filter(x=>!_c(x)).forEach(x=>{ const bs=_b(x)+"|", k=Object.keys(om).find(z=>z.indexOf(bs)===0)||bs; kk[x.i]=k; om[k]=Math.max(om[k]||0,x.q||0); }); const od={}; X.mr.forEach(x=>{ const m=(X.tg||[])[x.i]||{}, o=od[kk[x.i]]||(od[kk[x.i]]={a:null,d:null,ok:true}); if(m.start&&(o.a===null||m.start<o.a)) o.a=m.start; const ds=Number(m.stage)===6?((m.hist&&m.hist[6])||m.stageDate||""):""; if(ds){ if(o.d===null||ds>o.d) o.d=ds; } else o.ok=false; }); const dl0=Object.values(od).filter(o=>o.ok&&o.a&&o.d&&String(o.d).slice(0,7)===mk&&o.d>=o.a).map(o=>Math.round((Date.parse(o.d)-Date.parse(o.a))/864e5)), dn=dl0.length, da=dn?dl0.reduce((a,c)=>a+c,0)/dn:null; const on=Object.keys(om).length, oq=Object.values(om).reduce((a,b)=>a+b,0); return {h,hg,mw,ex,q,v,sl,cost,on,oq,dn,da,net:sl-cost}; };
   const mkey=k=>{ const p=k.split("-"); return p[0]+"-"+String(p[1]).padStart(2,"0"); }; const a=sm(D,mkey(mpK)), b=P?sm(P,mkey(pk)):null, f=n=>fa(Math.round(n));
   const dl=(x,y,inv)=>{ if(!b||!(y>0)) return ""; const p=Math.round((x-y)/y*100); if(!p) return '<span class="mpd">＝ 0%</span>'; const up=p>0, good=inv?!up:up; return `<span class="mpd ${good?"g":"r"}"><bdi dir="ltr">${up?"▲":"▼"} ${fa(Math.abs(p))}%</bdi></span>`; };
   const S=mpSections(D), ok=pdfReady(), btn=(id,l,cl)=>ok?`<button class="btn ${cl||""}" id="${id}">${l}</button>`:"";
@@ -2878,11 +2885,11 @@ function mdKey(n){ return String(n||"").split("/")[0].toUpperCase().replace(/[^A
 async function tkHydrate(){ await Promise.all([...view.querySelectorAll(".tkth:not([data-ph])")].map(async el=>{ el.dataset.ph="1"; const k=el.dataset.mdk; if(!k) return; const v=await IMGDB.thumb(k); if(!v) return; el.innerHTML='<img src="'+v+'" style="width:100%;height:100%;object-fit:cover;object-position:top;display:block">'; el.style.display="inline-block"; el.onclick=e=>{ e.stopPropagation(); mdView(k); }; })); }
 new MutationObserver(()=>{ tkHydrate(); }).observe(view,{childList:true,subtree:true});
 function mpRe(){ (tab==="menu"?vMenu:vHome)(); const d=document.getElementById("mpc"); if(d) d.scrollIntoView({block:"start"}); }
-view.addEventListener("change",e=>{ const t=e.target; if(tab!=="home"&&tab!=="menu"||!t.dataset||t.dataset.mpsel===undefined) return; const D=mpData(mpK), m=D.tg[+t.dataset.mpsel]; if(m){ m.pay=t.checked?"plan":""; save(); } mpGO=true; mpRe(); });
+view.addEventListener("change",e=>{ const t=e.target; if(tab!=="home"&&tab!=="menu"||!t.dataset||t.dataset.mpsel===undefined) return; const D=mpData(mpK), m=D.tg[+t.dataset.mpsel]; if(m){ mpSet(m,t.checked?"plan":""); save(); } mpGO=true; mpRe(); });
 view.addEventListener("click",e=>{ if(tab!=="home"&&tab!=="menu") return; const b=e.target.closest("button"); if(!b) return;
   if(b.dataset.mpg){ mpG=b.dataset.mpg; mpGO=true; mpRe(); return; }
-  if(b.dataset.mpundo){ const D=mpData(mpK), m=D.tg[+b.dataset.mpundo]; if(m){ m.pay=""; m.payDate=""; save(); } mpGO=true; mpRe(); return; }
-  if(b.id==="mpconf"){ const D=mpData(mpK), sel=D.mr.filter(x=>x.pay==="plan"&&(mpG==="all"||x.g===mpG)); if(!sel.length) return; const d=prompt("تاريخ الأداء الفعلي (YYYY-MM-DD)",new Date().toISOString().slice(0,10)); if(!d) return; sel.forEach(x=>{ const m=D.tg[x.i]; if(m){ m.pay="done"; m.payDate=d; } }); save(); mpGO=true; mpRe(); return; }
+  if(b.dataset.mpundo){ const D=mpData(mpK), m=D.tg[+b.dataset.mpundo]; if(m){ mpSet(m,"",""); save(); } mpGO=true; mpRe(); return; }
+  if(b.id==="mpconf"){ const D=mpData(mpK), sel=D.mr.filter(x=>x.pay==="plan"&&(mpG==="all"||x.g===mpG)); if(!sel.length) return; const d=prompt("تاريخ الأداء الفعلي (YYYY-MM-DD)",new Date().toISOString().slice(0,10)); if(!d) return; sel.forEach(x=>{ const m=D.tg[x.i]; if(m){ mpSet(m,"done",d); } }); save(); mpGO=true; mpRe(); return; }
   if(b.dataset.mpk){ mpK=b.dataset.mpk; (tab==="menu"?vMenu:vHome)(); const d=document.getElementById("mpc"); if(d) d.scrollIntoView({block:"start"}); return; }
   const m=/^mp([CGEM]|all)pdf$/.exec(b.id||""); if(!m) return; const k=m[1], nm={C:"أداء_عمال_الساعات",G:"أداء_المجموعات",E:"أداء_المصاريف",M:"أداء_عمال_الأجور",all:"أداء_الشهر"}[k];
   exportPdf(b,k==="all"?"#mpall .rp":"#mp"+k+" .rp","p",nm+"_"+mpK+".pdf"); });
