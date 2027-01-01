@@ -1329,7 +1329,7 @@ function vOrd(){
 .vmod .orow{padding:8px 10px!important;margin:6px 0!important}.vmod .oh{font-size:13px}.vmod .od{font-size:12px;gap:3px 8px!important}
 .vmod .vgh{font-weight:700;margin:14px 0 4px;padding:5px 8px;background:var(--line);border-radius:6px;display:flex;justify-content:space-between;font-size:13px}
 </style><div class="vmod">`+view.innerHTML+"</div>"; view.onclick=e=>{ const j=e.target.closest&&e.target.closest("[data-vj]"); if(j){ const k=j.dataset.vj; JMP("vsec"+k,"v"+k); return; } if(e.target.closest&&e.target.closest(".vsh")) return; _oc&&_oc(e); }; }; }
-function renderTab(t){ try{ if(!(VM&&VM.on)&&(costSync()+archVals()+invSync()+lateSync())) save(); }catch(e){} const fn=({missing:vMissing,home:vHome,today:vToday,track:vTrack,forecast:vForecast,workers:vWorkers,groups:vGroups,models:vModels,costs:vCosts,forms:vForms,report:vReport,cmp:vCompare,menu:vMenu,quick:vQuick,qtask:vQTask,charts:vCharts,ocost:vOCost,profit:vProfit,invoice:vInvoice,stock:vStock,cutting:vCut,ord:vOrd})[t];
+function renderTab(t){ try{ if(!(VM&&VM.on)&&(addLostGroups()+costSync()+archVals()+invSync()+lateSync())) save(); }catch(e){} const fn=({missing:vMissing,home:vHome,today:vToday,track:vTrack,forecast:vForecast,workers:vWorkers,groups:vGroups,models:vModels,costs:vCosts,forms:vForms,report:vReport,cmp:vCompare,menu:vMenu,quick:vQuick,qtask:vQTask,charts:vCharts,ocost:vOCost,profit:vProfit,invoice:vInvoice,stock:vStock,cutting:vCut,ord:vOrd})[t];
   const R0=VM.real||st, k=VT.has(t)?VK[t]:null;
   if(k&&R0.arch&&R0.arch[k]){ if(!(VM.on&&VM.on.t===t&&VM.on.k===k)){ if(VM.on) vmExit(); vmEnter(t,k); } } else if(VM.on) vmExit();
   fn(); vmEnsure(); try{ $("#monthLbl").textContent=mLabel()+(VM.on?" · للاطلاع":""); }catch(e){} try{ monthBanner(t); }catch(e){} }
@@ -1460,6 +1460,7 @@ function vGroups0(){
     save(); };
   view.onclick=e=>{ if(e.target.id==="addG"){ const g=($("#ng").value||"").trim(); if(g&&!st.groups[g]){ st.groups[g]={resp:"",hourly:true,prev:0,project:false}; st.heads[g]={}; save(); vGroups(); } }
     if(e.target.dataset.rng){ const a=e.target.dataset.rng, b=prompt("الرقم الجديد للمجموعة G"+a+" (كل بياناتها وحساباتها تنتقل معها؛ إن كان الرقم مستعملاً فتتبادل المجموعتان الرقمين)",""); if(b===null) return; const er=renumG(a,b); if(er) return alert(er); vGroups(); return; }
+    const dg=e.target.dataset.delg, nOrd=dg?(st.models||[]).filter(m=>String(m.g)===dg).length:0; if(nOrd) return alert("لا يمكن حذف G"+dg+": فيها "+nOrd+" طلبية. انقلها إلى مجموعة أخرى أو احذفها أولاً.");
     if(e.target.dataset.delg && confirmDel("",e.target)){ delete st.groups[e.target.dataset.delg]; save(); vGroups(); } };
 }
 
@@ -1470,7 +1471,9 @@ const ddm=s=>s?`${s.slice(8,10)}/${s.slice(5,7)}`:"";
 function mLife(m){ const h=m.hist||{}, ds=[m.start,h[0],h[1]].filter(v=>v&&/^\d{4}-\d{2}-\d{2}/.test(String(v))).map(v=>pd(String(v).slice(0,10))).filter(v=>!isNaN(v)), a=ds.length?Math.min(...ds):null, dv=delivDate(m), en=(Number(m.stage)===6&&dv)?pd(dv):null; if(a===null) return {n:null,en:null}; const e=en!==null?en:pd(st.today||new Date().toISOString().slice(0,10)); return {n:Math.max(0,Math.round((e-a)/DAY)),en}; }
 function vModels(){ try{ trkSync(); }catch(e){}
   const G=Object.keys(st.groups).sort((a,b)=>a-b), R=compute(st), byI={}; allM(R).forEach(r=>{ byI[r.i]=r; });
-  const info=(m,i)=>{ const r=byI[i]; if(!r&&dupCut(m)) return {inc:true,label:"مكرّرة · احذفها",cls:"bad",st:"inc"}; if(!r) return {inc:true,label:"ناقصة",cls:"warn",st:"inc"}; const si=stageInfo(r,R); return {inc:false,label:si.k===1?"جارية":STAGES[si.k],cls:si.k===DLV?"ok":(si.days!==null&&si.days>stgDays()?"bad":""),st:si.k===0?"cut":(si.k===1?"open":(si.k===DLV?"deliv":"fin"))}; };
+  const info=(m,i)=>{ const r=byI[i]; if(!r&&dupCut(m)) return {inc:true,label:"مكرّرة · احذفها",cls:"bad",st:"inc"}; if(!r){ if(!(m.g&&st.groups[m.g]&&num(m.qty)&&num(m.price)!==null&&m.start)) return {inc:true,label:(m.g&&!st.groups[m.g])?"G"+m.g+" غير موجودة في المجموعات":"ناقصة",cls:"warn",st:"inc"};
+      const k=(m.stage===undefined||m.stage==="")?(m.end?2:1):Number(m.stage), why=(m.end&&pd(m.end)<R.mS)?"من شهر سابق":(pd(m.start)>R.mS+(R.nD-1)*DAY?"تبدأ لاحقاً":"خارج حساب الشهر");
+      return {inc:false,k,label:(k===1?"جارية":STAGES[k])+" · "+why,cls:k===DLV?"ok":"",st:k===0?"cut":(k===1?"open":(k===DLV?"deliv":"fin"))}; } const si=stageInfo(r,R); return {inc:false,label:si.k===1?"جارية":STAGES[si.k],cls:si.k===DLV?"ok":(si.days!==null&&si.days>stgDays()?"bad":""),st:si.k===0?"cut":(si.k===1?"open":(si.k===DLV?"deliv":"fin"))}; };
   const q=mQ.trim().toLowerCase();
   const rows=st.models.map((m,i)=>({m,i,inf:info(m,i)})).filter(({m,inf})=>(mGf==="all"||String(m.g)===mGf)&&(mSf==="all"||inf.st===mSf)&&(!q||String(m.name||"").toLowerCase().includes(q)||String((st.groups[m.g]||{}).resp||"").toLowerCase().includes(q)||("g"+m.g).includes(q)));
   const chip=(k,v,l,cur)=>`<button class="sc ${cur===v?"c":""}" data-${k}="${v}">${l}</button>`;
@@ -1481,7 +1484,7 @@ function vModels(){ try{ trkSync(); }catch(e){}
   <div class="note">${fa(rows.length)} طلبية من ${fa(st.models.length)}. الطلبية بلا مجموعة أو ثمن تبقى خارج الحساب. اضغط الطلبية لتعديلها.</div>`;
   const ORW=({m,i,inf})=>`<div class="orow" data-edit="${i}"><div class="oh"><span class="tkth" data-mdk="${mdKey(m.name)}" style="display:none;width:46px;height:58px;flex:none;border-radius:8px;overflow:hidden;cursor:zoom-in;background:var(--line)"></span><b>${esc(m.name)||"(بلا اسم)"}</b>${(()=>{ const k=nrmN(m.name); return k&&st.models.some(x=>x!==m&&nrmN(x.name)===k&&ordD(x)!==ordD(m))?` <small style="color:var(--mut)">📅 ${esc(ddm(ordD(m))||ordD(m))}</small>`:""; })()}<span class="bdg ${inf.cls}">${inf.label}</span>${inf.st==="deliv"?`<span class="bdg ${m.delivOk?"ok":"bad"}">${m.delivOk?"✓ سُلّم "+ddm(delivDate(m)):"⚠ تأكيد تاريخ التسليم"}</span>`:""}</div><div class="od"><span class="tag">${m.g?"G"+m.g+" "+esc((st.groups[m.g]||{}).resp||""):"بلا مجموعة"}</span><span>${fa(num(m.qty)||0)} قطعة</span><span>مجموعة ${m.price!==""?fa(num(m.price)||0,2):"—"} د</span><span>إنتاج ${m.sale!==""?fa(num(m.sale)||0,2):"—"} د</span>${Number(m.stage)===0&&m.stage!==""&&!m.start?`<span>انتهاء التقطيع ${ddm(m.cutEnd)||"؟"}</span>`:`<span>${ddm(m.start)||"؟"} ← ${m.end?ddm(m.end):"جارية"}</span>`}${(()=>{ const L=mLife(m); return L.n===null?"":`<span class="tag">${inf.st==="deliv"?"المدة إلى التسليم":"منذ البداية"} ${fa(L.n)} ي</span>`; })()}</div>${(isEmptyM(m)||String(inf.label).startsWith("مكرّرة"))?`<button class="btn del" data-del="${i}" style="margin-top:6px">${isEmptyM(m)?"حذف الطلبية الفارغة":"🗑 حذف المكرّر"}</button>`:""}${Number(m.stage)===0&&m.stage!==""&&!m.start?"":mWarn(m)}</div>`;
   h+=(()=>{ const SECS=[["inc","⚠ ناقصة / مكرّرة"],[0,"التقطيع"],[1,"المجموعة (الخياطة)"],[2,"النضافة"],[3,"سبيسيال"],[4,"بلانشا"],[5,"لومبلاج"],[6,"📦 مسلَّم · لم يُفوتر"],[7,"💰 مفوتر"]]; if(!window.__mOpen) window.__mOpen=new Set(["inc",5,4,3,2,1,0]);
-    const key=x=>{ if(x.inf.st==="inc") return "inc"; const r=byI[x.i]; const k=r?stageInfo(r,R).k:0; return (k===6&&(x.m.inv||x.m.payBy))?7:k; };
+    const key=x=>{ if(x.inf.st==="inc") return "inc"; const r=byI[x.i]; const k=r?stageInfo(r,R).k:(x.inf.k||0); return (k===6&&(x.m.inv||x.m.payBy))?7:k; };
     const bk={}; rows.forEach(x=>{ (bk[key(x)]=bk[key(x)]||[]).push(x); });
     if(!rows.length) return '<div class="note">لا طلبيات مطابقة.</div>';
     let o='<div class="stg" style="margin:0 0 10px">'+SECS.filter(([k])=>bk[k]).map(([k,l])=>`<button class="sc" data-vj="${k}">${l.replace(/^[^\s]+ (?=\S)/,"")} ${bk[k].length}</button>`).join("")+"</div>";
@@ -1530,6 +1533,12 @@ function monthChecks(){ const R=compute(st), L=[]; let emp=0, who=new Set();
   try{ const q=missList(); const n=q.items.length+q.pn.length; if(n) L.push(n+" طلبية ببيانات ناقصة (راجع «ناقصة»)"); }catch(e){}
   if(!bkToday()) L.push("لم تحفظ نسخة احتياطية اليوم");
   return L; }
+/* مجموعات لها طلبيات حالية لكنها سقطت من قائمة هذا الشهر: تُؤخذ من أحدث شهر محفوظ */
+function lostGroups(){ const mk=k=>{ const p=k.split("-").map(Number); return p[0]*12+p[1]; }, keys=Object.keys(st.arch||{}).sort((a,b)=>mk(b)-mk(a));
+  return [...new Set((st.models||[]).map(m=>String(m.g||"")).filter(g=>g&&!st.groups[g]))].map(g=>{ const k=keys.find(k=>((st.arch[k]||{}).groups||{})[g]); if(!k) return null;
+    const h=(st.arch[k].heads||{})[g]||{}, d=Object.keys(h).filter(x=>String(h[x]).trim()!==""&&!isAbs(String(h[x]).trim())).map(Number).sort((a,b)=>a-b);
+    const def=JSON.parse(JSON.stringify(st.arch[k].groups[g])); if(d.length) def.prev=num(h[d[d.length-1]])||0; return {g,def}; }).filter(Boolean); }
+function addLostGroups(){ const L=lostGroups(); L.forEach(x=>{ st.groups[x.g]=x.def; st.heads=st.heads||{}; st.heads[x.g]=st.heads[x.g]||{}; }); return L.length; }
 function switchMonth(ny,nm){ st.arch=st.arch||{}; const ok=st.year+"-"+st.month, nk=ny+"-"+nm; if(ok===nk) return;
   const R0=compute(st); if(ny*12+nm>st.year*12+st.month){ const mEnd0=R0.mS+(R0.nD-1)*DAY; R0.M.concat(R0.TL||[]).forEach(r=>{ const mm0=st.models[r.i]||{}, und=r.fin&&!(Number(mm0.stage)===6&&(mm0.hist&&mm0.hist[6]||mm0.stageDate)&&pd((mm0.hist&&mm0.hist[6])||mm0.stageDate)<=mEnd0); if(!r.fin||r.b>mEnd0||und){ const m=st.models[r.i]; if(m) m.carry={ym:st.year*12+st.month,w:r.wages||0,wm:r.wagesM||0,o:r.ohAcc||0,pr:(r.fin?0:(typeof r.psim==="number"?r.psim:0))}; } }); }
   allM(R0).forEach(r=>{ const m=st.models[r.i]; if(m&&(m.stage===undefined||m.stage==="")){ const si=stageInfo(r,R0); m.stage=si.k; if(si.k>=2&&si.k<=5&&!m.stageDate&&r.b) m.stageDate=new Date(r.b).toISOString().slice(0,10); } });
@@ -1541,7 +1550,7 @@ function switchMonth(ny,nm){ st.arch=st.arch||{}; const ok=st.year+"-"+st.month,
   if(a&&a.w){ st.workers=JSON.parse(JSON.stringify(a.w)); if(a.groups) st.groups=JSON.parse(JSON.stringify(a.groups)); } else st.workers.forEach(w=>{ const o=a&&a.hours.find(x=>x.n===w.name); w.hours=o?o.h:{}; w.advance=o?o.a:""; });
   st.heads=a?a.heads:{}; if(a&&a.charges) st.charges=a.charges; st.monthly=a&&a.monthly?a.monthly:(st.monthly||[]).map(x=>({name:x.name,amount:""}));
   if(a&&a.models) a.models.forEach(m=>{ if(!st.models.some(x=>(m.uid&&x.uid===m.uid)||sameRec(x,m))) st.models.push(m); });
-  st.year=ny; st.month=nm; { const nw=new Date(), cy=nw.getFullYear()*12+nw.getMonth()+1, ty=ny*12+nm, p2=n=>String(n).padStart(2,"0"); st.today= ty<cy ? ny+"-"+p2(nm)+"-"+p2(new Date(Date.UTC(ny,nm,0)).getUTCDate()) : ty===cy ? ny+"-"+p2(nm)+"-"+p2(nw.getDate()) : ny+"-"+p2(nm)+"-01"; } save(); go(tab); }
+  addLostGroups(); st.year=ny; st.month=nm; { const nw=new Date(), cy=nw.getFullYear()*12+nw.getMonth()+1, ty=ny*12+nm, p2=n=>String(n).padStart(2,"0"); st.today= ty<cy ? ny+"-"+p2(nm)+"-"+p2(new Date(Date.UTC(ny,nm,0)).getUTCDate()) : ty===cy ? ny+"-"+p2(nm)+"-"+p2(nw.getDate()) : ny+"-"+p2(nm)+"-01"; } save(); go(tab); }
 let cvK=null, cvD=0;
 function cvKeys(){ return Object.keys(st.arch||{}).filter(k=>{ const a=st.arch[k]||{}; return a.w||a.models||a.charges; }).sort((a,b)=>{ const p=x=>x.split("-").map(Number),A=p(a),B=p(b); return (B[0]*12+B[1])-(A[0]*12+A[1]); }); }
 function cvRun(fn){ if(cvD>0||!cvK||!st.arch||!st.arch[cvK]) return fn(); const a=st.arch[cvK], o={charges:st.charges,monthly:st.monthly};
