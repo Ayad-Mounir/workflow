@@ -891,7 +891,7 @@ if(!["menu","home","today","track","workers","groups","models","costs","forms","
 function cmpData(){
   const out=[], cur=st.year+"-"+st.month, arch=st.arch||{};
   const one=(key,R)=>{ const S=R.M.filter(r=>r.sp!==null&&r.fin), tp=S.reduce((s,r)=>s+r.pf*r.q,0), ts=S.reduce((s,r)=>s+r.sp*r.q,0);
-    return {key,y:+key.split("-")[0],m:+key.split("-")[1],tp,ts,pc:ts?100*tp/ts:null,vd:R.TW>0?ts/R.TW:null,W:R.WAGES,TC:R.TC,n:S.length,q:S.reduce((s,r)=>s+r.q,0),H:R.HOURS}; };
+    const Z=sumRes(R); return {key,np:Z.res,y:+key.split("-")[0],m:+key.split("-")[1],tp,ts,pc:ts?100*tp/ts:null,vd:R.TW>0?ts/R.TW:null,W:Z.hg+Z.hx+Z.mw,TC:R.TC,n:S.length,q:S.reduce((s,r)=>s+r.q,0),H:R.HOURS}; };
   Object.keys(arch).forEach(k=>{ if(k===cur) return; try{ const a=arch[k], p=k.split("-").map(Number), s2=JSON.parse(JSON.stringify(st));
     s2.year=p[0]; s2.month=p[1]; if(a.w){ s2.workers=JSON.parse(JSON.stringify(a.w)); if(a.groups) s2.groups=JSON.parse(JSON.stringify(a.groups)); } else s2.workers.forEach(w=>{ const o=(a.hours||[]).find(x=>x.n===w.name); w.hours=o?o.h:{}; w.advance=o?o.a:""; });
     s2.heads=a.heads||{}; if(a.charges) s2.charges=a.charges; s2.monthly=a.monthly||[]; s2.models=a.models||[];
@@ -913,7 +913,7 @@ function monthPage(R,D){
   <div class="kp">${kp("صافي ربح المنتهية (د)",fa(cur.tp))}${kp("نسبة الربح",cur.pc==null?"—":fa(cur.pc,1)+"%")}${kp("قيمة اليوم/عامل",cur.vd==null?"—":fa(cur.vd,1))}${kp("قطع منتهية",fa(cur.q))}</div>
   <h2 style="font-size:11px;margin:8px 0 3px">مقارنة بالشهر السابق${prv?" ("+MN[prv.m]+")":""}</h2>
   <table><tr><th>المؤشر</th><th>هذا الشهر</th><th>السابق</th><th>الفرق</th></tr>
-  ${[["صافي الربح (د)",cur.tp,prv&&prv.tp,0],["نسبة الربح %",cur.pc,prv&&prv.pc,1],["قيمة اليوم/عامل",cur.vd,prv&&prv.vd,1],["أجور الساعات",cur.W,prv&&prv.W,0],["المصاريف الثابتة",cur.TC,prv&&prv.TC,0]].map(([l,a,b,d])=>`<tr><td>${l}</td><td class="c">${a==null?"—":fa(a,d)}</td><td class="c">${b==null?"—":fa(b,d)}</td><td class="c">${dl(a,b,d)}</td></tr>`).join("")}</table>
+  ${[["صافي الربح (د)",cur.tp,prv&&prv.tp,0],["نسبة الربح %",cur.pc,prv&&prv.pc,1],["قيمة اليوم/عامل",cur.vd,prv&&prv.vd,1],["توقع/نتيجة الشهر (د)",cur.np,prv&&prv.np,0],["الأجور (ساعات + شهرية)",cur.W,prv&&prv.W,0],["المصاريف الثابتة",cur.TC,prv&&prv.TC,0]].map(([l,a,b,d])=>`<tr><td>${l}</td><td class="c">${a==null?"—":fa(a,d)}</td><td class="c">${b==null?"—":fa(b,d)}</td><td class="c">${dl(a,b,d)}</td></tr>`).join("")}</table>
   <h2 style="font-size:11px;margin:8px 0 3px">أفضل الموديلات</h2><table><tr><th>الموديل</th><th>الكمية</th><th>الربح (د)</th><th>النسبة</th></tr>${top.map(mr).join("")||'<tr><td colspan="4">—</td></tr>'}</table>
   <h2 style="font-size:11px;margin:8px 0 3px">أضعف الموديلات</h2><table><tr><th>الموديل</th><th>الكمية</th><th>الربح (د)</th><th>النسبة</th></tr>${low.map(mr).join("")||'<tr><td colspan="4">—</td></tr>'}</table>
   <h2 style="font-size:11px;margin:8px 0 3px">ترتيب المجموعات (قيمة اليوم/عامل، الهدف ${st.target})</h2>
@@ -924,7 +924,7 @@ function vCompare(){
   const tr=(a,b,good)=>{ if(a==null||b==null||!isFinite(a)||!isFinite(b)) return ""; const d=a-b; if(Math.abs(d)<1e-9) return "";
     const up=d>0, ok=good===undefined?null:(up===good); return `<span class="${ok===null?"":ok?"tu":"td2"}" style="font-weight:700">${up?"▲":"▼"}</span>`; };
   const cell=(v,d,sfx)=>v==null?"—":fa(v,d)+(sfx||"");
-  const rows=[["صافي ربح الموديلات المنتهية (د)",x=>x.tp,0,"",true],["نسبة الربح",x=>x.pc,1,"%",true],["قيمة اليوم/عامل (د)",x=>x.vd,1,"",true],["أجور الساعات (د)",x=>x.W,0,"",undefined],["المصاريف الثابتة (د)",x=>x.TC,0,"",undefined],["ساعات العمل",x=>x.H,0,"",undefined],["موديلات منتهية",x=>x.n,0,"",undefined],["قطع منتهية",x=>x.q,0,"",undefined]];
+  const rows=[["صافي ربح الموديلات المنتهية (د)",x=>x.tp,0,"",true],["نسبة الربح",x=>x.pc,1,"%",true],["قيمة اليوم/عامل (د)",x=>x.vd,1,"",true],["توقع/نتيجة الشهر (د)",x=>x.np,0,"",true],["الأجور: ساعات + شهرية (د)",x=>x.W,0,"",undefined],["المصاريف الثابتة (د)",x=>x.TC,0,"",undefined],["ساعات العمل",x=>x.H,0,"",undefined],["موديلات منتهية",x=>x.n,0,"",undefined],["قطع منتهية",x=>x.q,0,"",undefined]];
   const head=`<tr><th>المؤشر</th>${D.map(x=>`<th>${MN[x.m]} ${x.y}</th>`).join("")}</tr>`;
   const body=rows.map(([l,f,d,s,g])=>`<tr><td style="text-align:start">${l}</td>${D.map((x,i)=>{ const v=f(x); return `<td class="c">${cell(v,d,s)} ${i?tr(v,f(D[i-1]),g):""}</td>`; }).join("")}</tr>`).join("");
   const ch=(t,f,d,s)=>{ const it=D.filter(x=>f(x)!=null).map(x=>({l:MN[x.m]+" "+x.y,v:f(x),t:fa(f(x),d)+(s||""),c:f(x)>=0?"ok":"bd"})); return it.length?`<details class="card" open><summary><b>${t}</b></summary>${bars(it,{})}</details>`:""; };
@@ -937,11 +937,39 @@ function vCompare(){
 }
 
 /* ---------- تقرير اليوم PDF ---------- */
+/* ---------- حساب النتيجة الموحّد: كل أقسام التقرير تستعمله ---------- */
+function closedRes(R){
+  const real=(VM.on&&VM.real)||st, d=new Date(R.mS), key=d.getUTCFullYear()+"-"+(d.getUTCMonth()+1);
+  if(key===real.year+"-"+real.month||!(real.arch||{})[key]) return null;
+  const keep=st; let D; st=real; try{ D=mpData(key); }finally{ st=keep; }
+  const sum=(L,f)=>L.reduce((a,x)=>a+f(x),0), mr=D.mr.filter(x=>!x.carry);
+  const sale=sum(mr,x=>{ if(x.i<0&&x.billed) return (x.sp||0)*x.q; const r=D.R.M.find(z=>z.i===x.i); return (r&&r.sp!=null?r.sp:0)*x.q; });
+  const gp=sum(mr,x=>x.amt), hg=sum(D.hw,x=>x.gross), mw=sum(D.mw,x=>x.a), fx=sum(D.ex,x=>x.a), cost=gp+hg+mw+fx;
+  return {closed:true,ended:true,sale,gp,hg,hx:0,mw,fx,rem:0,per:0,src:"",cost,res:sale-cost,done:{n:0,sale:0,cost:0,res:0},miss:0};
+}
+function sumRes(R){
+  const C=closedRes(R); if(C) return C;
+  const S=R.M.filter(r=>r.sp!==null), sale=S.reduce((a,r)=>a+r.sp*r.q,0), gp=R.TM+R.MoOn, hg=R.WK.reduce((a,w)=>a+w.brut,0), mw=R.MWT, fx=R.TC;
+  /* أجور الساعات المتبقية: متوسط يوم العمل × الأيام بعد آخر يوم مسجَّل. أقل من 5 أيام مسجلة: متوسط الشهر السابق */
+  const mE=R.mS+(R.nD-1)*DAY, day=d=>R.mS+(d-1)*DAY, done0=R.lastD?rng(day(R.firstD),day(R.lastD)).reduce((a,t)=>a+dw(t),0):0;
+  let per=done0>0?hg/done0:0, src="هذا الشهر";
+  if(done0<5){ const d=new Date(R.mS-DAY), a=(st.arch||{})[d.getUTCFullYear()+"-"+(d.getUTCMonth()+1)];
+    if(a&&a.w){ let pay=0; const ds=new Set(); a.w.forEach(w=>Object.keys(w.hours||{}).forEach(k=>{ const n=num(w.hours[k]); if(n>0){ pay+=n*(num(w.rate)||0); ds.add(+k); } }));
+      const wd=[...ds].reduce((x,k)=>x+dw(Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),k)),0); if(wd>0&&pay>0){ per=pay/wd; src="الشهر السابق"; } } }
+  const from=R.lastD?day(R.lastD)+DAY:R.mS, rem=(R.TODAY<mE&&from<=mE)?rng(from,mE).reduce((a,t)=>a+dw(t),0):0, hx=per*rem;
+  const cost=gp+hg+hx+mw+fx, F=S.filter(r=>r.fin), ds=F.reduce((a,r)=>a+r.sp*r.q,0), dr=F.reduce((a,r)=>a+r.pf*r.q,0);
+  return {sale,gp,hg,hx,mw,fx,rem,per,src,cost,res:sale-cost,done:{n:F.length,sale:ds,cost:ds-dr,res:dr},miss:R.M.length-S.length,ended:R.TODAY>=mE};
+}
+const sgn=v=>(v<0?"−":"+")+fa(Math.abs(v));
+function resBox(R){ const z=sumRes(R), row=(l,v,b)=>`<tr${b?' class="tot"':""}><td class="l">${l}</td><td>${v}</td></tr>`, T=(h,x)=>`<table class="g" style="width:100%;margin:6px 0"><tr><th colspan="2">${h}</th></tr>${x}</table>`;
+  return (z.closed?"":T("١ — الربح المحقق (المنتهية فقط: "+fa(z.done.n)+")", row("ثمن الإنتاج",fa(z.done.sale))+row("تكلفتها المحمّلة حتى اليوم",fa(z.done.cost))+row(z.done.res<0?"خسارة":"ربح",sgn(z.done.res)+" د",1)))
+   +T(z.closed?"نتيجة الشهر (مغلق)":z.ended?"٢ — نتيجة الشهر (كل الطلبيات)":"٢ — توقع نهاية الشهر (الطلبيات المسجّلة)", row("ثمن الإنتاج",fa(z.sale))+row("ثمن المجموعات",fa(z.gp))+row("أجور الساعات المسجّلة",fa(z.hg))+(z.hx?row("أجور الساعات المتبقية ≈ ("+fa(z.rem,z.rem%1?1:0)+" يوم × "+fa(z.per)+"، متوسط "+z.src+")",fa(z.hx)):"")+row("أجور العمال الشهرية (كاملة)",fa(z.mw))+row("المصاريف الثابتة (كاملة)",fa(z.fx))+row(z.res<0?"خسارة":"ربح",sgn(z.res)+" د",1))
+   +(z.miss?`<div class="note">⚠ ${fa(z.miss)} طلبية بلا ثمن إنتاج: تكلفتها محسوبة وإيرادها لا.</div>`:""); }
 function dayPage(R,ts,al){
   const T=new Date(R.TODAY), d=T.getUTCDate(), ds=String(d).padStart(2,"0")+"/"+String(T.getUTCMonth()+1).padStart(2,"0")+"/"+T.getUTCFullYear();
   const pr=[],ab=[],nr=[]; let hrs=0;
   st.workers.forEach(w=>{ const n=String(w.name||"").trim(); if(!n) return; const v=String((w.hours||{})[d]??"").trim(); if(v==="") nr.push(n); else if(isAbs(v)||num(v)===0) ab.push(n); else { pr.push(n); hrs+=num(v)||0; } });
-  const res=ts-(R.TC+R.WAGES+R.TM+R.MoOn), W=wageProj(R), thr=stgDays();
+  const res=sumRes(R).res, thr=stgDays();
   const op=R.M.filter(r=>!r.fin).sort((a,b)=>Number(a.g)-Number(b.g));
   const stuck=allM(R).map(r=>({r,si:stageInfo(r,R)})).filter(x=>x.si.days!==null&&x.si.days>thr&&x.si.k<DLV).sort((a,b)=>b.si.days-a.si.days);
   const hd=R.G.filter(g=>R.hasHC(g,R.TODAY)).map(g=>`G${g}: <bdi dir="ltr">${fp(R.hc(g,R.TODAY))}</bdi>`).join(" &nbsp;·&nbsp; ");
@@ -949,7 +977,7 @@ function dayPage(R,ts,al){
   const alr=al.filter(x=>x[0]==="r"||x[0]==="o"||x[3]==="top");
   const kp=(l,v)=>`<div><b>${v}</b><span>${l}</span></div>`;
   return `<div class="rp"><h1>تقرير اليوم – ${ds}</h1><div class="sub">ملخص الحضور والطلبيات والتنبيهات</div>
-  <div class="kp">${kp("حاضرون",fa(pr.length))}${kp("غائبون",fa(ab.length))}${kp("ساعات اليوم",fa(hrs,hrs%1?1:0))}${kp(res<0?"صافي الخسارة (د)":"صافي الربح (د)",fa(res))}</div>
+  <div class="kp">${kp("حاضرون",fa(pr.length))}${kp("غائبون",fa(ab.length))}${kp("ساعات اليوم",fa(hrs,hrs%1?1:0))}${kp("الربح المحقق (د)",sgn(sumRes(R).done.res))}${kp("توقع نهاية الشهر (د)",sgn(res))}</div>
   <table><tr><th>الحضور</th><th>الأسماء</th></tr><tr><td>غائبون (${fa(ab.length)})</td><td>${ab.map(esc).join("، ")||"—"}</td></tr>${nr.length?`<tr><td>لم يُسجَّل (${fa(nr.length)})</td><td>${nr.map(esc).join("، ")}</td></tr>`:""}<tr><td>أفراد المجموعات</td><td>${hd||"—"}</td></tr></table>
   <h2 style="font-size:11px;margin:8px 0 3px">الطلبيات الجارية (${fa(op.length)})</h2>
   <table><tr><th>المجموعة</th><th>الموديل</th><th>الكمية</th><th>النهاية المتوقعة</th></tr>${op.map(r=>`<tr><td>G${r.g}</td><td>${esc(r.m)}</td><td class="c">${fa(r.q)}</td><td class="c">${r.fc&&r.fc.end!=null?dm(r.fc.end):"—"}</td></tr>`).join("")||'<tr><td colspan="4">لا طلبيات جارية</td></tr>'}</table>
@@ -957,7 +985,7 @@ function dayPage(R,ts,al){
   ${stuck.length?`<table><tr><th>الموديل</th><th>المرحلة</th><th>الأيام</th></tr>${stuck.map(x=>`<tr><td>${esc(x.r.m)} (G${x.r.g})</td><td>${STAGES[x.si.k]}</td><td class="c" style="color:#c0392b;font-weight:700">${fa(x.si.days)}</td></tr>`).join("")}</table>`:"<div>لا طلبيات عالقة.</div>"}
   <h2 style="font-size:11px;margin:8px 0 3px">تنبيهات مهمة</h2>
   ${alr.length?`<ul style="margin:0;padding-inline-start:16px">${alr.map(x=>`<li>${strip(x[1])}</li>`).join("")}</ul>`:"<div>لا تنبيهات.</div>"}
-  ${W&&W.extra?`<div style="margin-top:6px">المتوقع بعد أجور الساعات المتبقية ≈ <b>${fa(res-W.extra)} د</b></div>`:""}
+  
   </div>`;
 }
 
@@ -1105,8 +1133,7 @@ function profitPage(R,rows,T){
   <table><tr><th>المجموعة</th><th>الموديل</th><th>الكمية</th><th>ثمن المجموعة</th><th>ثمن الإنتاج</th><th>التكلفة الفعلية/قطعة</th><th>الربح/قطعة</th><th>الحالة</th></tr>
   ${rows.map(x=>`<tr><td>G${x.r.g}</td><td class="l">${esc(x.r.m)}${x.tail?" <small>(من الشهر السابق)</small>":""}</td><td>${f(x.r.q)}</td><td>${f(x.gp)} <small>(${fa(x.r.p,2)}/ق)</small></td><td>${x.sale===null?"—":f(x.sale)+" <small>("+fa(x.r.sp,2)+"/ق)</small>"}</td><td>${fa(x.r.full,2)} <small>(${costSt(x.r)})</small></td><td>${x.r.sp===null?"—":fa(x.r.sp-x.r.full,2)}</td><td>${x.r.fin?"منتهٍ":"جارٍ"}</td></tr>`).join("")}
   <tr class="tot"><td colspan="3" class="l">المجموع (${rows.length})</td><td>${f(P)}</td><td>${f(S)}</td><td></td><td></td><td></td></tr></table>
-  <h3>المصاريف حتى ${dm(R.TODAY)} والنتيجة</h3><table style="width:70%">${row("مجموع ثمن الإنتاج",T.sale)}${row("مجموع ثمن المجموعة",T.gp)}${row("عمال الساعات",T.wh)}${row("عمال الشهر",T.wm)}${row("المصاريف الثابتة (حتى الآن)",T.fx)}${T.un?row("غير موزَّع على موديلات",T.un):""}${row((T.res<0?"خسارة":"ربح")+" حتى الآن"+(T.sale?" ("+fa(100*T.res/T.sale,1)+"%)":""),T.res,1)}</table>
-  <div class="small">النتيجة للموديلات الظاهرة في الجدول فقط، بأجورها ومصاريفها المحمّلة عليها حتى اليوم. المصاريف الثابتة للشهر كاملاً ${f(T.fxFull)} د.</div></div>`;
+  <h3>نتيجة الشهر (كل الطلبيات)</h3>${resBox(R)}</div>`;
 }
 function vProfit(){
   if(pF==="bill") pF="all";
@@ -1121,11 +1148,10 @@ function vProfit(){
   const S=rows.reduce((s,x)=>s+(x.sale||0),0), P=rows.reduce((s,x)=>s+x.gp,0);
   const IV=((VM&&VM.on&&VM.real)?VM.real.invoices:st.invoices)||[], T2=profitTotals(R,all,true); let sInv=0, sPaid=0; all.forEach(x=>{ const m=st.models[x.r.i]||{}, id=m.inv||m.payBy, v=id&&IV.find(z=>z.id===id); if(v){ sInv+=x.sale||0; if(v.paid) sPaid+=x.sale||0; } });
   const fr=(l,v,c)=>`<div class="wn" style="padding:4px 0"><span>${l}</span><b ${c?'style="color:'+c+'"':""}>${fa(v)} د</b></div>`, sNot=T2.sale-sInv, sPend=sInv-sPaid, cost=T2.gp+T2.wh+T2.wm+T2.fx+T2.un;
-  const fin=`<div class="card" style="margin:0 0 10px"><b>💼 الوضع المالي — ${mLabel()}</b><div class="note">ما يخص العميل</div>${fr("مفوتر",sInv)}${fr("مقبوض فعلا",sPaid,"var(--ok)")}${fr("مفوتر وغير مقبوض",sPend,sPend?"#b00":"")}${fr("غير مفوتر بعد",sNot)}<div class="note" style="margin-top:6px">ما صُرف أو يُحمَّل على الشهر</div>${fr("ثمن المجموعات",T2.gp)}${fr("أجور عمال الساعات",T2.wh)}${fr("أجور العمال الشهرية",T2.wm)}${fr("المصاريف الثابتة",T2.fx)}${T2.un?fr("غير موزَّع (أيام بلا موديل)",T2.un):""}${fr("مجموع التكاليف",cost)}<div class="wn" style="padding:6px 0;border-top:2px solid var(--line);font-size:17px;margin-top:4px"><span>${T2.res<0?"خسارة":"ربح"} (على كامل ثمن الإنتاج)</span><b style="color:${T2.res<0?"#b00":"var(--ok)"}">${fa(T2.res)} د${T2.sale?" ("+fa(100*T2.res/T2.sale,1)+"%)":""}</b></div><div class="note">الحساب آلي من بيانات هذا الشهر: ثمن الإنتاج − ثمن المجموعات − الأجور − المصاريف. اختر الشهر من الأعلى.</div></div>`;
+  const fin=`<div class="card" style="margin:0 0 10px"><b>💼 الوضع المالي — ${mLabel()}</b><div class="note">ما يخص العميل</div>${fr("مفوتر",sInv)}${fr("مقبوض فعلا",sPaid,"var(--ok)")}${fr("مفوتر وغير مقبوض",sPend,sPend?"#b00":"")}${fr("غير مفوتر بعد",sNot)}${resBox(R)}</div>`;
   view.innerHTML=`${fin}<div class="note">المبالغ إجمالي كل طلبية (كل مجموعاتها).</div>
   <div class="stg" style="margin:0 0 8px">${chip("all","الكل")}${chip("fin","منتهية")}${chip("open","جارية")}</div>
   ${body||'<div class="note">لا موديلات.</div>'}<div class="card" style="margin:8px 0"><b>المجموع (${fa(ords.length)} طلبية)</b>${kv("ثمن المجموعة",fa(P)+" د")}${kv("ثمن الإنتاج",fa(S)+" د")}</div>
-  <div class="card"><b>المصاريف والنتيجة حتى الآن — ${({all:"كل الموديلات",fin:"المنتهية",open:"الجارية",bill:"المحدد للفوترة"})[pF]} (${fa(ords.length)} طلبية)</b>${profitBox(T,R)}</div>
   ${pdfReady()?`<div class="bar"><button class="btn" id="ppdf">تصدير PDF</button>${window.claude?"":'<button class="btn alt" id="pshare">مشاركة</button>'}</div>`:""}
   <div id="ppg" style="display:none">${brand(R,profitPage(R,rows,T))}</div>`;
   view.oninput=null;
@@ -1779,9 +1805,9 @@ function hbar(items,o){ o=o||{}; const mx=Math.max(o.max||0,...items.map(i=>Math
 const pf2=(v,d)=>(+v).toFixed(d).replace(".",","), fn=v=>Math.round(+v).toString().replace(/\B(?=(\d{3})+(?!\d))/g," ").replace("-","−");
 function pSum(R){
   const {M,GV,rv}=R, finN=M.filter(r=>r.fin).length, runN=M.length-finN, rows=profitRows(R), T=profitTotals(R,rows,true);
-  const res=T.res, pc=T.sale?100*res/T.sale:null, kp=(v,l,c)=>`<div style="border-top-color:${c}"><b>${v}</b><span>${l}</span></div>`;
+  const Z=sumRes(R), res=Z.res, pc=Z.sale?100*res/Z.sale:null, kp=(v,l,c)=>`<div style="border-top-color:${c}"><b>${v}</b><span>${l}</span></div>`;
   const dlv=st.models.filter(m=>m.g&&Number(m.stage)===6&&m.stage!=="").length, notInv=st.models.filter(m=>m.g&&Number(m.stage)===6&&m.stage!==""&&!(m.inv||m.payBy)).length;
-  const wf=[{l:"ثمن الإنتاج (الإيراد)",v:T.sale,t:fn(T.sale)+" د",c:"#1F2A44"},{l:"− ثمن المجموعات",v:T.gp,t:fn(T.gp)+" د",c:"#8893a8"},{l:"− أجور عمال الساعات",v:T.wh,t:fn(T.wh)+" د",c:"#8893a8"},{l:"− أجور عمال الشهر",v:T.wm,t:fn(T.wm)+" د",c:"#8893a8"},{l:"− المصاريف الثابتة",v:T.fx,t:fn(T.fx)+" د",c:"#8893a8"}].concat(T.un?[{l:"− غير موزَّع",v:T.un,t:fn(T.un)+" د",c:"#8893a8"}]:[]).concat([{l:(res<0?"= الخسارة":"= الربح"),v:res,t:fn(res)+" د",c:res<0?"#d64545":"#2e9e5b"}]);
+  const wf=[["ثمن الإنتاج (الإيراد)",Z.sale,"#1F2A44"],["− ثمن المجموعات",Z.gp],["− أجور الساعات المسجّلة",Z.hg],["− أجور الساعات المتبقية ≈",Z.hx],["− أجور العمال الشهرية",Z.mw],["− المصاريف الثابتة",Z.fx],[res<0?"= الخسارة":"= الربح",res,res<0?"#d64545":"#2e9e5b"]].map(([l,v,c])=>({l,v,t:fn(v)+" د",c:c||"#8893a8"}));
   const gi=Object.keys(GV).filter(g=>GV[g].vj!==null).sort((x,y)=>GV[y].vj-GV[x].vj).map(g=>({l:"G"+g+" "+GN(g)+(rv[g]?" ("+rv[g]+")":""),v:GV[g].vj,t:pf2(GV[g].vj,1)+" د",c:GV[g].vj>=st.target?"#2e9e5b":"#E08A00"}));
   const al=[]; const over=M.filter(r=>r.hourly&&100*r.add/r.p>st.wageThr).sort((a,b)=>b.add/b.p-a.add/a.p); if(over.length) al.push(`<li>أجور الساعات تجاوزت ${st.wageThr}% من ثمن القطعة في ${over.length} موديل، أعلاها ${esc(over[0].m)} (${fa(100*over[0].add/over[0].p)}%).</li>`);
   const low=R.okg.filter(g=>GV[g].vj<st.target); if(low.length) al.push(`<li>تحت هدف ${st.target} د/يوم/عامل: ${low.map(g=>"G"+g+" "+esc(GN(g))+" ("+fa(GV[g].vj,1)+")").join(" ، ")}.</li>`);
@@ -1790,9 +1816,9 @@ function pSum(R){
   if((R.CAR||[]).length) al.push(`<li>${fa(R.CAR.length)} طلبية من شهور سابقة لم تُفوتر بعد (صفحة المالية).</li>`);
   if(notInv) al.push(`<li>${fa(notInv)} طلبية مسلَّمة ولم تُفوتر.</li>`);
   return `<div class="rp"><h1>التقرير الشهري الشامل</h1><div class="sub">${mLabel()} &nbsp;|&nbsp; الوضع في ${dm(R.TODAY)} &nbsp;|&nbsp; ${fa(M.length)} موديل في هذا الشهر</div>
-  <div class="kp">${kp(fa(T.sale)+" د","ثمن الإنتاج","#1F2A44")}${kp(`<span class="${res<0?"neg":"ok"}">${fa(res)} د</span>`,(res<0?"خسارة":"ربح")+" الشهر حتى الآن"+(pc!==null?" ("+pf2(pc,1)+"%)":""),res<0?"#d64545":"#2e9e5b")}${kp(fa(finN)+" / "+fa(M.length),"موديلات منتهية","#1B7F3B")}${kp(fa(R.TQ),"قطعة منتهية","#1F2A44")}${kp(R.TW?fa(R.TM/R.TW,1)+" د":"—","قيمة يوم العامل","#b45309")}</div>
+  <div class="kp">${kp(fa(Z.sale)+" د","ثمن الإنتاج","#1F2A44")}${kp(sgn(Z.done.res)+" د","الربح المحقق","#1B7F3B")}${kp(`<span class="${res<0?"neg":"ok"}">${fa(res)} د</span>`,(Z.ended?"نتيجة الشهر":"توقع نهاية الشهر")+(pc!==null?" ("+pf2(pc,1)+"%)":""),res<0?"#d64545":"#2e9e5b")}${kp(fa(finN)+" / "+fa(M.length),"موديلات منتهية","#1B7F3B")}${kp(fa(R.TQ),"قطعة منتهية","#1F2A44")}${kp(R.TW?fa(R.TM/R.TW,1)+" د":"—","قيمة يوم العامل","#b45309")}</div>
   <h2 class="sec">١ — كيف تكوّنت نتيجة الشهر</h2>${hbar(wf,{lw:170,rh:30})}
-  <div class="small">النتيجة = ثمن الإنتاج − ثمن المجموعات − أجور الساعات − أجور الشهر − المصاريف الثابتة${T.un?" − غير الموزَّع":""}. الحساب للموديلات المعروضة وحتى ${dm(R.TODAY)}.</div>
+  <div class="small">الربح المحقق: المنتهية فقط بتكلفتها المحمّلة. التوقع: كل طلبيات الشهر المسجّلة ناقص أجور ومصاريف الشهر كاملة.</div>
   <h2 class="sec">٢ — ترتيب المجموعات بقيمة يوم العامل (د)</h2>${gi.length?hbar(gi,{lw:170,rh:30,target:st.target,tl:"الهدف "+st.target,max:st.target*1.2}):'<div class="note">لا موديلات منتهية بعد.</div>'}
   <div class="small"><b style="color:#2e9e5b">■</b> بلغت الهدف · <b style="color:#E08A00">■</b> تحت الهدف · الرقم بين قوسين = الرتبة.</div>
   <h2 class="sec">٣ — حالة الطلبيات</h2><table><tr><th>جارية</th><th>منتهية (مجموعة)</th><th>مسلَّمة</th><th>مسلَّمة غير مفوترة</th><th>من الشهر السابق (ذيل)</th><th>سابقة غير مفوترة</th></tr><tr><td>${fa(runN)}</td><td>${fa(finN)}</td><td>${fa(dlv)}</td><td class="${notInv?"neg":""}">${fa(notInv)}</td><td>${fa((R.TL||[]).length)}</td><td>${fa((R.CAR||[]).length)}</td></tr></table>
@@ -2288,20 +2314,20 @@ function daySummary(R,ts){
   st.workers.forEach(w=>{ const n=String(w.name||"").trim(); if(!n) return; const v=String((w.hours||{})[d]??"").trim(); if(v==="") nr++; else if(isAbs(v)||num(v)===0) ab.push(n); else pr++; });
   const hd=R.G.filter(g=>R.hasHC(g,R.TODAY)).map(g=>lr("G"+g+": "+fp(R.hc(g,R.TODAY)))).join(" · ");
   const endedT=R.M.filter(r=>r.fin&&r.b===R.TODAY), op=R.M.filter(r=>!r.fin), loss=R.M.filter(r=>r.sp!==null&&r.pf<0);
-  const res=ts-(R.TC+R.WAGES+R.TM+R.MoOn), W=wageProj(R), L=[];
+  const Z=sumRes(R), res=Z.res, L=[];
   L.push("📋 تقرير الورشة — "+lr(String(d).padStart(2,"0")+"/"+String(T.getUTCMonth()+1).padStart(2,"0")+"/"+T.getUTCFullYear()));
   L.push("👷 حاضر "+ln(pr)+" · غائب "+ln(ab.length)+(ab.length?" ("+ab.map(lr).join("، ")+")":"")+(nr?" · لم يُسجَّل "+ln(nr):""));
   if(hd) L.push("👥 أفراد المجموعات — "+hd);
   if(endedT.length) L.push("✅ انتهى اليوم: "+endedT.map(r=>lr(r.m)+" ("+ln(r.q)+" قطعة)").join("، "));
   L.push("🔄 جارية: "+ln(op.length)+" موديل ("+ln(op.reduce((s,r)=>s+r.q,0))+" قطعة)");
   if(loss.length) L.push("⚠️ خاسرة: "+loss.map(r=>lr(r.m)+" ("+ln(r.pf,2)+" د/قطعة)").join("، "));
-  L.push("💰 "+(res<0?"صافي الخسارة: ":"صافي الربح: ")+sg(res)+" د"+(ts?" ("+pc(100*res/ts)+")":""));
-  if(W&&W.extra){ const r2=res-W.extra; L.push("📉 المتوقع بعد أجور الساعات المتبقية ≈ "+sg(r2)+" د"); }
+  if(!Z.closed) L.push("✅ الربح المحقق: "+sg(Z.done.res)+" د");
+  L.push("📈 توقع نهاية الشهر: "+sg(res)+" د"+(Z.sale?" ("+pc(100*res/Z.sale)+")":""));
   return L.join("\n");
 }
 function homeParts(R,ts,al){
   const axr=x=>`<div class="ax ${x[0]}"><span>${x[1]}</span><button class="btn alt" data-go="${x[2]}">فتح</button></div>`;
-  const cost=R.TC+R.WAGES+R.TM+R.MoOn, res=ts-cost;
+  const Z=sumRes(R), res=Z.res;
   const mEnd=Math.min(R.TODAY,R.mS+(R.nD-1)*DAY), el=mEnd>=R.mS?rng(R.mS,mEnd).reduce((s,t)=>s+dw(t),0):0;
   const frac=R.WDm>0?Math.min(1,el/R.WDm):0, f1=x=>fa(x,x%1?1:0);
   const crit=al.filter(x=>x[0]==="r"||x[3]==="top"), oth=al.filter(x=>!(x[0]==="r"||x[3]==="top"));
@@ -2310,7 +2336,7 @@ function homeParts(R,ts,al){
   let dban=""; if(dIso>(st.today||"")){ const [yy,mm]=dIso.split("-").map(Number);
     dban=(yy===st.year&&mm===st.month)?`<div class="ax o"><span>اليوم ${dm(pd(dIso))} · تاريخ الوضع ${dm(R.TODAY)}</span><button class="btn alt" data-setday="${dIso}">اعتماد اليوم</button></div>`:`<div class="ax o"><span>تاريخ الهاتف في شهر غير ${esc(mLabel())}. غيّر الشهر من الإعدادات.</span><button class="btn alt" data-go="costs">الإعدادات</button></div>`; }
   // 1) العنوان العلوي
-  let top=dban+`<div class="card" style="text-align:center"><div class="note" style="margin:0">${esc(mLabel())}</div><div style="font-size:30px;font-weight:700;line-height:1.3;color:${res<0?"var(--bad)":"var(--ok)"}">${res<0?"−":"+"}${fa(Math.abs(res))} د</div><div class="note" style="margin:0 0 6px">${res<0?"صافي الخسارة":"صافي الربح"}${ts?" ("+fa(100*res/ts,1)+"%)":""}</div>${(()=>{ const W=wageProj(R); if(!W||!W.extra) return ""; const r2=res-W.extra; return `<div class="note" style="margin:0 0 6px">المتوقع بعد أجور الساعات المتبقية ≈ <b style="color:${r2<0?"var(--bad)":"var(--ok)"}">${r2<0?"−":"+"}${fa(Math.abs(r2))} د</b></div>`; })()}${pbar(frac)}<div class="note">${f1(el)} من ${f1(R.WDm)} يوم عمل</div></div>`;
+  let top=dban+`<div class="card" style="text-align:center"><div class="note" style="margin:0">${esc(mLabel())}</div>${Z.closed?"":`<div class="note" style="margin:6px 0 0">الربح المحقق حتى اليوم (${fa(Z.done.n)} منتهية)</div><div style="font-size:26px;font-weight:700;color:${Z.done.res<0?"var(--bad)":"var(--ok)"}">${sgn(Z.done.res)} د</div>`}<div class="note" style="margin:6px 0 0">${Z.ended?"نتيجة الشهر":"توقع نهاية الشهر"}</div><div style="font-size:26px;font-weight:700;margin-bottom:6px;color:${res<0?"var(--bad)":"var(--ok)"}">${sgn(res)} د</div>${pbar(frac)}<div class="note">${f1(el)} من ${f1(R.WDm)} يوم عمل</div></div>`;
   // 2) التنبيهات الحرجة
   top+=crit.map(axr).join("")+(al.length?"":'<div class="ax g"><span>لا تنبيهات</span></div>');
   // 3) لقطة اليوم
@@ -2406,7 +2432,7 @@ function chLine(series,nD){ const W=340,H=180,pl=8,pb=24,pt=22; const all=series
   [1,Math.round(nD/2),nD].forEach(d=>{ g+=`<text x="${X(d)}" y="${H-8}" text-anchor="middle" font-size="10" fill="var(--mut)">${d}</text>`; });
   series.forEach(x=>{ if(!x.pts.length) return; g+=`<polyline fill="none" stroke="${x.c}" stroke-width="${x.w||2.5}" ${x.dash?`stroke-dasharray="${x.dash}"`:""} points="${x.pts.map(p=>X(p[0])+","+Y(p[1])).join(" ")}"/>`; const l=x.pts[x.pts.length-1]; g+=`<circle cx="${X(l[0])}" cy="${Y(l[1])}" r="3.5" fill="${x.c}"/><text x="${Math.min(W-pl-24,Math.max(pl+24,X(l[0])))}" y="${Math.max(11,Y(l[1])-7)}" text-anchor="middle" font-size="10.5" font-weight="700" fill="${x.c}">${chn(l[1])}</text>`; });
   return `<div style="direction:ltr"><svg viewBox="0 0 ${W} ${H}" width="100%">${g}</svg></div><div class="note" style="display:flex;gap:12px;flex-wrap:wrap">${series.map(x=>`<span><i style="display:inline-block;width:14px;height:3px;background:${x.c};vertical-align:middle"></i> ${x.n}</span>`).join("")}</div>`; }
-function chMonthData(k){ const R=chR(k); if(!R) return null; const S=R.M.filter(r=>r.sp!==null), ts=S.reduce((t,r)=>t+r.sp*r.q,0), gp=R.TM+R.MoOn, cost=R.TC+R.WAGES+gp, res=ts-cost, p=k.split("-").map(Number); return {k,R,S,ts,gp,W:R.WAGES,TC:R.TC,res,pc:ts?100*res/ts:null,l:MONTHS[p[1]-1]+" "+p[0]}; }
+function chMonthData(k){ const R=chR(k); if(!R) return null; const S=R.M.filter(r=>r.sp!==null), ts=S.reduce((t,r)=>t+r.sp*r.q,0), Z=sumRes(R), gp=Z.gp, res=Z.res, p=k.split("-").map(Number); return {k,R,S,ts,gp,W:Z.hg+Z.hx+Z.mw,TC:R.TC,res,pc:ts?100*res/ts:null,l:MONTHS[p[1]-1]+" "+p[0]}; }
 function vCharts(){ const keys=qtKeys(); if(!keys.includes(chM)) chM=keys[0]; const cur=keys[0];
   try{ localStorage.setItem("ch-v1",JSON.stringify({t:chT,p:chP})); }catch(_){}
   const MNs=k=>{ const p=k.split("-").map(Number); return MONTHS[p[1]-1]+" "+p[0]; };
@@ -2421,15 +2447,15 @@ function vCharts(){ const keys=qtKeys(); if(!keys.includes(chM)) chM=keys[0]; co
     const tp=MS.map(x=>({l:x.l+(x.k===cur?" ●":""),v:x.res,t:chn(x.res)})), pc=MS.filter(x=>x.pc!==null).map(x=>({l:x.l+(x.k===cur?" ●":""),v:x.pc,t:chn(x.pc,1)+"%",c:"var(--acc,#1F2A44)"}));
     const dtab=`<table class="g" style="width:100%"><tr><th>الشهر</th><th>النتيجة</th><th>مقابل السابق</th></tr>${MS.map((x,i)=>`<tr><td>${x.l}</td><td class="c">${fa(x.res)}</td><td class="c">${i?dl(x.res,MS[i-1].res,true):"—"}</td></tr>`).join("")}</table>`;
     // cost ratio per 100
-    const ratio=L&&L.ts?chRows([{l:"ثمن المجموعات",v:100*L.gp/L.ts,t:chn(100*L.gp/L.ts,1)+" د",c:"var(--acc,#1F2A44)"},{l:"أجور الساعات",v:100*L.W/L.ts,t:chn(100*L.W/L.ts,1)+" د",c:"var(--warn)"},{l:"مصاريف ثابتة",v:100*L.TC/L.ts,t:chn(100*L.TC/L.ts,1)+" د",c:"var(--bad)"},{l:"الربح",v:Math.max(0,100*L.res/L.ts),t:chn(100*L.res/L.ts,1)+" د",c:"var(--ok)"}]):"";
+    const ratio=L&&L.ts?chRows([{l:"ثمن المجموعات",v:100*L.gp/L.ts,t:chn(100*L.gp/L.ts,1)+" د",c:"var(--acc,#1F2A44)"},{l:"الأجور (ساعات + شهرية)",v:100*L.W/L.ts,t:chn(100*L.W/L.ts,1)+" د",c:"var(--warn)"},{l:"مصاريف ثابتة",v:100*L.TC/L.ts,t:chn(100*L.TC/L.ts,1)+" د",c:"var(--bad)"},{l:"الربح",v:Math.max(0,100*L.res/L.ts),t:chn(100*L.res/L.ts,1)+" د",c:"var(--ok)"}]):"";
     // cumulative path
     const cum=(D0,isCur)=>{ const R=D0.R, pts=[], byDay={}; R.M.filter(r=>r.sp!==null).forEach(r=>{ const e=r.fin?r.b:null; if(e&&e>=R.mS&&e<R.mS+R.nD*DAY){ const d=Math.floor((e-R.mS)/DAY)+1; byDay[d]=(byDay[d]||0)+r.sp*r.q; } }); const last=isCur?Math.min(R.nD,Math.floor((R.TODAY-R.mS)/DAY)+1):R.nD; let c=0; for(let d=1;d<=last;d++){ c+=byDay[d]||0; pts.push([d,c]); } const fc=[]; if(isCur){ const bf={}; R.M.filter(r=>r.sp!==null&&!r.fin).forEach(r=>{ const e=r.plan||(r.fc&&r.fc.end); if(e&&e>R.TODAY&&e<R.mS+R.nD*DAY){ const d=Math.floor((e-R.mS)/DAY)+1; bf[d]=(bf[d]||0)+r.sp*r.q; } }); let cc=c; fc.push([last,c]); for(let d=last+1;d<=R.nD;d++){ cc+=bf[d]||0; fc.push([d,cc]); } } return {pts,fc,R}; };
     const CL=chMonthData(cur), CP=keys[1]?chMonthData(keys[1]):null; let path=""; if(CL){ const a=cum(CL,true), b=CP?cum(CP,false):null; path=chLine([...(b?[{n:MNs(keys[1])+" (فعلي)",c:"var(--mut)",pts:b.pts,w:2}]:[]),{n:MNs(cur)+" (فعلي)",c:"var(--ok)",pts:a.pts},{n:"توقع بقية الشهر",c:"var(--warn)",pts:a.fc,dash:"5 4",w:2}],CL.R.nD); }
     const miss=(()=>{ try{ return missList().items.length; }catch(_){ return 0; } })();
-    body=sel+ins(tx)+card("صافي نتيجة الشهر (د)",chCols(tp)+dtab,"● = الشهر الحالي. نفس حساب اللوحة: ثمن إنتاج الطلبيات − (ثمن المجموعات + الأجور + المصاريف الثابتة)."+(miss?" ⚠ "+fa(miss)+" طلبية ناقصة البيانات خارج الحساب، فالرقم تقديري.":""))+
+    body=sel+ins(tx)+card("صافي نتيجة الشهر (د)",chCols(tp)+dtab,"● = الشهر الحالي. توقع نهاية الشهر (للشهر المنتهي: نتيجته)، نفس حساب اللوحة."+(miss?" ⚠ "+fa(miss)+" طلبية ناقصة البيانات خارج الحساب، فالرقم تقديري.":""))+
       card("مسار الشهر: إيراد الموديلات المنتهية تراكمياً (د)",path,"يقارن أيام الشهر الحالي بالشهر السابق، والخط المتقطع توقّع الباقي من تواريخ انتهاء الطلبيات الجارية.")+
       card("نسبة الربح من الإيراد %",chCols(pc))+card("كل 100 د إيراد: أين تذهب؟ ("+(L?L.l:"")+")",ratio)+
-      card("الإيراد مقابل التكاليف (د)",chRows(MS.flatMap(x=>[{l:x.l+" · إيراد",v:x.ts,t:fa(x.ts),c:"var(--ok)"},{l:"ثمن المجموعات",v:x.gp,t:fa(x.gp),c:"var(--acc,#1F2A44)"},{l:"أجور الساعات",v:x.W,t:fa(x.W),c:"var(--warn)"},{l:"مصاريف ثابتة",v:x.TC,t:fa(x.TC),c:"var(--bad)"}])),"تُحسب من بياناتك الفعلية كلما تغيّرت (أجور، ساعات، أسعار، فواتير)."); }
+      card("الإيراد مقابل التكاليف (د)",chRows(MS.flatMap(x=>[{l:x.l+" · إيراد",v:x.ts,t:fa(x.ts),c:"var(--ok)"},{l:"ثمن المجموعات",v:x.gp,t:fa(x.gp),c:"var(--acc,#1F2A44)"},{l:"الأجور (ساعات + شهرية)",v:x.W,t:fa(x.W),c:"var(--warn)"},{l:"مصاريف ثابتة",v:x.TC,t:fa(x.TC),c:"var(--bad)"}])),"تُحسب من بياناتك الفعلية كلما تغيّرت (أجور، ساعات، أسعار، فواتير)."); }
   else if(chT==="perf"){ const R=chR(chM), gs=R?Object.keys(R.GV||{}).filter(g=>R.GV[g].vj!==null).sort((a,b)=>R.GV[b].vj-R.GV[a].vj):[];
     const sel=`<div class="row" style="margin:4px 0"><label>الشهر<select id="chm">${keys.map(k=>`<option value="${k}" ${k===chM?"selected":""}>${k===cur?mLabel()+" (الحالي)":MNs(k)}</option>`).join("")}</select></label></div>`;
     const above=gs.filter(g=>R.GV[g].vj>=st.target).length, lo=gs[gs.length-1], hi=gs[0];
@@ -2469,11 +2495,9 @@ function vCharts(){ const keys=qtKeys(); if(!keys.includes(chM)) chM=keys[0]; co
 let homeAll=false, showSum=false;
 function vHome(){ const R=compute(st), S=R.M.filter(r=>r.sp!==null), tp=S.reduce((s,r)=>s+r.pf*r.q,0), ts=S.reduce((s,r)=>s+r.sp*r.q,0), op=R.M.filter(r=>!r.fin), al=alerts(R), P=homeParts(R,ts,al);
   const kt=(l,v,c)=>`<div class="kt"><small>${l}</small><b class="${c||""}">${v}</b></div>`;
-  view.innerHTML=`${P.top}<div class="kts">${kt("أجور الشهر",fa(R.WAGES)+" د")}${kt("موديلات منتهية",fa(R.M.length-op.length)+`<small>${fa(R.TQ)} قطعة</small>`)}${kt("موديلات جارية",fa(op.length)+`<small>${fa(op.reduce((s,r)=>s+r.q,0))} قطعة</small>`)}${kt("قيمة الجارية",fa(R.MoOn)+" د")}</div>${P.groups}${homeCharts(R)}<details class="card"><summary><b>ما يجب أداؤه</b></summary>${(()=>{ const gr=R.WAGES, adv=R.WK.reduce((s,w)=>s+w.av,0), net=gr-adv, due=R.TC+net+R.TM, row=(l,v,x)=>`<div class="wn" style="padding:6px 0;${x||""}"><span>${l}</span><b>${fa(v)} د</b></div>`;
-  return row("المصاريف الثابتة",R.TC)+row("أجور العمال (إجمالي)",gr)+row("مجموع السلفات (تُخصم)",adv)+row("أجور المجموعات المنتهية",R.TM)+row("المجموع المستحق الآن",due,"border-top:2px solid var(--line);font-size:17px;margin-top:4px")+row("أجور المجموعات غير المنتهية (لم تُستحق بعد)",R.MoOn,"color:var(--mut)"); })()}</details>
-  <details class="card"><summary><b>تفاصيل النتيجة والتقدير</b></summary>${(()=>{ const cost=R.TC+R.WAGES+R.TM+R.MoOn, res=ts-cost, row=(l,v,x)=>`<div class="wn" style="padding:6px 0;${x||""}"><span>${l}</span><b>${fa(v)} د</b></div>`;
-  return row("مجموع قيمة الإنتاج",ts)+row("إجمالي التكاليف (ثابتة + عمال + كل المجموعات)",cost)+`<div class="wn" style="padding:6px 0;border-top:2px solid var(--line);font-size:17px;margin-top:4px"><span>${res<0?"صافي الخسارة":"صافي الربح"}</span><b class="${res<0?"neg":""}" style="${res<0?"":"color:var(--ok)"}">${fa(res)} د${ts?" ("+fa(100*res/ts,1)+"%)":""}</b></div><div class="note">يشمل كل الموديلات؛ أجور العمال حتى اليوم والمصاريف الثابتة للشهر كاملاً، دون أجور عمال لاحقة على الموديلات الجارية.</div>`+(()=>{ const W=wageProj(R); if(!W||!W.rem) return ""; const r2=res-W.extra;
-    return `<div style="border-top:1px dashed var(--line);margin-top:8px;padding-top:6px"><b>تقدير حتى نهاية الجارية (${dm(W.end)})</b>`+row("أجور الساعات المتبقية ≈ ("+fa(W.rem,W.rem%1?1:0)+" يوم × "+fa(W.perDay)+")",W.extra)+`<div class="wn" style="padding:6px 0;font-size:17px"><span>${r2<0?"صافي الخسارة المتوقع":"صافي الربح المتوقع"}</span><b class="${r2<0?"neg":""}" style="${r2<0?"":"color:var(--ok)"}">≈ ${fa(r2)} د${ts?" ("+fa(100*r2/ts,1)+"%)":""}</b></div><div class="note">تقدير: ${W.manual?"أجر اليوم الذي أدخلتَه":"متوسط أجور اليوم المسجّلة حتى الآن"} × أيام العمل المتبقية إلى آخر نهاية متوقعة لموديل جارٍ ساعيّ.${W.beyond?" تمتد بعد نهاية الشهر (مصاريف الشهر التالي غير محسوبة).":""}${W.missing.length?" لم يدخل: "+W.missing.map(esc).join("، ")+" (بلا نهاية متوقعة).":""}</div></div>`+delivEst(W,r2,ts); })(); })()}</details>
+  view.innerHTML=`${P.top}<div class="kts">${kt("أجور الشهر",fa(R.WAGES)+" د")}${kt("موديلات منتهية",fa(R.M.length-op.length)+`<small>${fa(R.TQ)} قطعة</small>`)}${kt("موديلات جارية",fa(op.length)+`<small>${fa(op.reduce((s,r)=>s+r.q,0))} قطعة</small>`)}${kt("قيمة الجارية",fa(R.MoOn)+" د")}</div>${P.groups}${homeCharts(R)}<details class="card"><summary><b>ما يجب أداؤه</b></summary>${(()=>{ const gr=R.WAGES, adv=R.WK.reduce((s,w)=>s+w.av,0), net=gr-adv, paidG=R.M.filter(r=>{ const m=st.models[r.i]||{}; return r.fin&&(m.inv||m.payBy||mpLive(m).pay==="done"); }).reduce((a,r)=>a+r.q*r.p,0), due=R.TC+net+R.TM-paidG, row=(l,v,x)=>`<div class="wn" style="padding:6px 0;${x||""}"><span>${l}</span><b>${fa(v)} د</b></div>`;
+  return row("المصاريف الثابتة",R.TC)+row("أجور العمال (إجمالي)",gr)+row("مجموع السلفات (تُخصم)",adv)+row("أجور المجموعات المنتهية",R.TM)+row("منها مؤدّى (يُطرح)",paidG)+row("المجموع المستحق الآن",due,"border-top:2px solid var(--line);font-size:17px;margin-top:4px")+row("أجور المجموعات غير المنتهية (لم تُستحق بعد)",R.MoOn,"color:var(--mut)"); })()}</details>
+  <details class="card"><summary><b>تفاصيل النتيجة</b></summary>${resBox(R)}</details>
   ${P.others}`;
   view.oninput=null; view.onclick=e=>{ const t=e.target, g=t.dataset.go; if(t.dataset.stg) return setStage(t.dataset.stg); if(t.id==="tgbk"){ t.disabled=true; return doBackup(true).then(m=>{ t.disabled=false; if(/تمت/.test(m)) vHome(); else alert(m); }); } if(t.id==="dypdf") return exportPdf(t,"#dypg .rp","p","تقرير_اليوم_"+new Date(R.TODAY).toISOString().slice(0,10)+".pdf"); if(t.id==="dyshare") return sharePdf(t,"#dypg .rp","p","تقرير_اليوم_"+new Date(R.TODAY).toISOString().slice(0,10)+".pdf"); if(g) return go(g); if(t.dataset.setday){ st.today=t.dataset.setday; save(); return vHome(); } if(t.dataset.act==="allopen"){ homeAll=!homeAll; return vHome(); }
     if(t.dataset.act==="sum"){ showSum=!showSum; return vHome(); }
@@ -2652,7 +2676,7 @@ mpCard=function(){
   const ks=mpKeys(), cur=st.year+"-"+st.month; if(!mpK||!ks.includes(mpK)) mpK=cur;
   let D; try{ D=mpData(mpK); }catch(e){ console.error(e); return ""; }
   const pk=ks[ks.indexOf(mpK)+1]; let P=null; try{ if(pk) P=mpData(pk); }catch(e){}
-  const sm=(X0,mk)=>{ const mrP=X0.mr.filter(x=>!x.carry), X={...X0,mr:mrP,gr:[{q:mrP.reduce((s,x)=>s+x.q,0),v:mrP.reduce((s,x)=>s+x.amt,0)}]}; const h=X.hw.reduce((s,x)=>s+x.h,0), hg=X.hw.reduce((s,x)=>s+x.gross,0), mw=X.mw.reduce((s,x)=>s+x.a,0), ex=X.ex.reduce((s,x)=>s+x.a,0), q=X.gr.reduce((s,x)=>s+x.q,0), v=X.gr.reduce((s,x)=>s+x.v,0), sl=X.mr.reduce((s,x)=>{ if(x.i<0&&x.billed) return s+(x.sp||0)*x.q; const r=X.R.M.find(z=>z.i===x.i); return s+((r&&r.sp!==null&&r.sp!==undefined?r.sp:0)*x.q); },0), cost=v+hg+mw+ex, om={}; const _b=x=>String(x.name||"").toLowerCase().replace(/[\s_\-]+/g,"")+"|"+(x.q||0), _c=x=>String(((X.tg||[])[x.i]||{}).cid||""); const kk={}; X.mr.filter(x=>_c(x)).forEach(x=>{ const k=_b(x)+"|"+_c(x); kk[x.i]=k; om[k]=Math.max(om[k]||0,x.q||0); }); X.mr.filter(x=>!_c(x)).forEach(x=>{ const bs=_b(x)+"|", k=Object.keys(om).find(z=>z.indexOf(bs)===0)||bs; kk[x.i]=k; om[k]=Math.max(om[k]||0,x.q||0); }); const od={}; X.mr.forEach(x=>{ const m=(X.tg||[])[x.i]||{}, o=od[kk[x.i]]||(od[kk[x.i]]={a:null,d:null,ok:true}); if(m.start&&(o.a===null||m.start<o.a)) o.a=m.start; const ds=Number(m.stage)===6?((m.hist&&m.hist[6])||m.stageDate||""):""; if(ds){ if(o.d===null||ds>o.d) o.d=ds; } else o.ok=false; }); const dl0=Object.values(od).filter(o=>o.ok&&o.a&&o.d&&String(o.d).slice(0,7)===mk&&o.d>=o.a).map(o=>Math.round((Date.parse(o.d)-Date.parse(o.a))/864e5)), dn=dl0.length, da=dn?dl0.reduce((a,c)=>a+c,0)/dn:null; const on=Object.keys(om).length, oq=Object.values(om).reduce((a,b)=>a+b,0); return {h,hg,mw,ex,q,v,sl,cost,on,oq,dn,da,net:sl-cost}; };
+  const sm=(X0,mk)=>{ const mrP=X0.mr.filter(x=>!x.carry), X={...X0,mr:mrP,gr:[{q:mrP.reduce((s,x)=>s+x.q,0),v:mrP.reduce((s,x)=>s+x.amt,0)}]}; const h=X.hw.reduce((s,x)=>s+x.h,0), hg=X.hw.reduce((s,x)=>s+x.gross,0), mw=X.mw.reduce((s,x)=>s+x.a,0), ex=X.ex.reduce((s,x)=>s+x.a,0), q=X.gr.reduce((s,x)=>s+x.q,0), v=X.gr.reduce((s,x)=>s+x.v,0), sl=X.mr.reduce((s,x)=>{ if(x.i<0&&x.billed) return s+(x.sp||0)*x.q; const r=X.R.M.find(z=>z.i===x.i); return s+((r&&r.sp!==null&&r.sp!==undefined?r.sp:0)*x.q); },0), cost=v+hg+mw+ex, om={}; const _b=x=>String(x.name||"").toLowerCase().replace(/[\s_\-]+/g,"")+"|"+(x.q||0), _c=x=>String(((X.tg||[])[x.i]||{}).cid||""); const kk={}; X.mr.filter(x=>_c(x)).forEach(x=>{ const k=_b(x)+"|"+_c(x); kk[x.i]=k; om[k]=Math.max(om[k]||0,x.q||0); }); X.mr.filter(x=>!_c(x)).forEach(x=>{ const bs=_b(x)+"|", k=Object.keys(om).find(z=>z.indexOf(bs)===0)||bs; kk[x.i]=k; om[k]=Math.max(om[k]||0,x.q||0); }); const od={}; X.mr.forEach(x=>{ const m=(X.tg||[])[x.i]||{}, o=od[kk[x.i]]||(od[kk[x.i]]={a:null,d:null,ok:true}); if(m.start&&(o.a===null||m.start<o.a)) o.a=m.start; const ds=Number(m.stage)===6?((m.hist&&m.hist[6])||m.stageDate||""):""; if(ds){ if(o.d===null||ds>o.d) o.d=ds; } else o.ok=false; }); const dl0=Object.values(od).filter(o=>o.ok&&o.a&&o.d&&String(o.d).slice(0,7)===mk&&o.d>=o.a).map(o=>Math.round((Date.parse(o.d)-Date.parse(o.a))/864e5)), dn=dl0.length, da=dn?dl0.reduce((a,c)=>a+c,0)/dn:null; const on=Object.keys(om).length, oq=Object.values(om).reduce((a,b)=>a+b,0); const Z=sumRes(X.R); return {h,hg,mw,ex,q,v,sl:Z.sale,cost:Z.cost,on,oq,dn,da,net:Z.res,real:Z.done.res,ended:Z.ended,closed:Z.closed}; };
   const mkey=k=>{ const p=k.split("-"); return p[0]+"-"+String(p[1]).padStart(2,"0"); }; const a=sm(D,mkey(mpK)), b=P?sm(P,mkey(pk)):null, f=n=>fa(Math.round(n));
   const dl=(x,y,inv)=>{ if(!b||!(y>0)) return ""; const p=Math.round((x-y)/y*100); if(!p) return '<span class="mpd">＝ 0%</span>'; const up=p>0, good=inv?!up:up; return `<span class="mpd ${good?"g":"r"}"><bdi dir="ltr">${up?"▲":"▼"} ${fa(Math.abs(p))}%</bdi></span>`; };
   const S=mpSections(D), ok=pdfReady(), btn=(id,l,cl)=>ok?`<button class="btn ${cl||""}" id="${id}">${l}</button>`:"";
@@ -2660,7 +2684,7 @@ mpCard=function(){
   const tile=(ic,l,v,u,d)=>`<div class="mpt"><div class="mpl">${ic} ${l}</div><div class="mpv"><bdi dir="ltr">${v}</bdi> <small>${u}</small></div>${d||""}</div>`;
   const neg=a.net<0;
   const hero=`<div class="mph">${tile("📦","قطع الطلبيات",f(a.oq),"قطعة · "+fa(a.on)+" طلبية",dl(a.oq,b&&b.oq))}${tile("🧵","قطع المجموعات",f(a.q),"قطعة",dl(a.q,b&&b.q))}${tile("⏳","معدل تسليم الطلبية",a.da===null?"—":fa(a.da,1),a.da===null?"لا تسليم هذا الشهر":"يوم · "+fa(a.dn)+" طلبية",a.da===null?"":dl(a.da,b&&b.da,1))}${tile("💰","ثمن الإنتاج",f(a.sl),"د",dl(a.sl,b&&b.sl))}${tile("⏱","ساعات العمل",fa(a.h,1),"س",dl(a.h,b&&b.h))}${tile("📉","التكاليف",f(a.cost),"د",dl(a.cost,b&&b.cost,1))}</div>
-   <div class="mpn ${neg?"r":"g"}"><span>النتيجة التقريبية <small>(ثمن الإنتاج − ثمن المجموعات − أجور الساعات − أجور الشهر − المصاريف)</small></span><b><bdi dir="ltr">${neg?"−":""}${f(Math.abs(a.net))}</bdi> د</b></div>`;
+   <div class="mpn ${neg?"r":"g"}"><span>${a.ended?"نتيجة الشهر":"توقع نهاية الشهر"} ${a.closed?"":`<small>(الربح المحقق من المنتهية: ${sgn(a.real)} د)</small>`}</span><b><bdi dir="ltr">${neg?"−":""}${f(Math.abs(a.net))}</bdi> د</b></div>`;
   const key={C:[a.h,b&&b.h,0],G:[a.v,b&&b.v,0],E:[a.ex,b&&b.ex,1],M:[a.mw,b&&b.mw,1]}, ic={C:"⏱",G:"👥",E:"🧾",M:"💼"};
   return `<div class="card mpcard" id="mpc"><div class="mpTop"><b>📅 أداء الشهر</b><small>${D.lbl}</small></div>
   <div class="stg mpm">${ks.map(chip).join("")}</div>
@@ -2724,7 +2748,8 @@ function hmSheets(H){
   const oHead='<tr><th>الطلبية</th><th>المجموعة</th><th>الكمية</th><th>هامش القطعة</th><th>الربح الصافي</th><th>الحالة</th></tr>';
   const pages=[]; const LIM=32;
   pages.push(`<div class="rp"><h1>الخلاصة المالية</h1><div class="sub">${sub} &nbsp;|&nbsp; المبالغ بالدرهم</div>
-  <div class="kp">${kp(f(T.sale)+" د","ثمن الإنتاج","#1F2A44")}${kp(`<em style="font-style:normal" class="${res<0?"neg":"ok"}">${f(res)} د</em>`,(res<0?"خسارة":"ربح")+" الشهر حتى الآن"+(pc!==null?" ("+pf2(pc,1)+"%)":""),res<0?"#d64545":"#2e9e5b")}${kp(f(T.gp+T.wh+T.wm+T.fx+T.un)+" د","مجموع التكاليف","#8893a8")}${kp(fa(ords.filter(o=>!o.tail).length),"طلبية","#8893a8")}</div>
+  ${resBox(R)}
+  <div class="kp">${kp(f(T.sale)+" د","ثمن الإنتاج","#1F2A44")}${kp(`<em style="font-style:normal" class="${res<0?"neg":"ok"}">${f(res)} د</em>`,"المسلَّمة والمحدَّدة فقط"+(pc!==null?" ("+pf2(pc,1)+"%)":""),res<0?"#d64545":"#2e9e5b")}${kp(f(T.gp+T.wh+T.wm+T.fx+T.un)+" د","مجموع التكاليف","#8893a8")}${kp(fa(ords.filter(o=>!o.tail).length),"طلبية","#8893a8")}</div>
   <h2 class="sec">١ — أين يذهب مال العميل؟</h2>${hbar(flow,{lw:170,rh:30})}
   <div class="small">النتيجة = ثمن الإنتاج − ثمن المجموعات − أجور الساعات − أجور الشهر − المصاريف الثابتة${T.un?" − غير الموزَّع":""}.</div>
   <h2 class="sec">٢ — تنبيهات البيانات</h2>${W.length?`<div class="al o"><ul>${W.slice(0,14).map(x=>"<li>"+x+"</li>").join("")}${W.length>14?"<li>+ "+fa(W.length-14)+" تنبيه آخر</li>":""}</ul></div>`:'<div class="al g"><b>✓ لا توجد تنبيهات في البيانات.</b></div>'}${info.length?`<div class="small">للعلم: ${info.join(" · ")}.</div>`:""}</div>`);
@@ -2771,7 +2796,7 @@ function hmCard(){
   const orow=o=>`<div class="hmo"><div><b>${esc(o.name)}</b><small>${o.tail?"ذيل شهر سابق · تكاليف فقط":[...o.gs].map(g=>"G"+esc(g)).join("+")+" · "+fa(o.q)+" قطعة"+(o.mg!==null?" · هامش القطعة "+fa(o.mg,2)+" د":"")+(o.fin?"":" · جارية")}</small></div><b class="${o.res===null?"":o.res<0?"neg":"pos"}"><bdi dir="ltr">${o.res===null?"—":f(o.res)}</bdi></b></div>`;
   const sh=(k,t,sub)=>`<div class="hms"><div><b>${t}</b><small>${sub}</small></div><div>${ok?`<button class="btn" id="hm${k}pdf">📄 حفظ PDF</button><button class="btn" id="hm${k}shr">📤 مشاركة</button>`:'<small>PDF غير جاهز</small>'}</div></div>`;
   return `<div class="card mpcard" id="hmc"><div class="mpTop"><b>🧭 الخلاصة التنفيذية</b><small>${D.lbl}</small></div>
-  <div class="hmh ${neg?"r":"g"}"><span>${neg?"الخسارة الفعلية":"الربح الفعلي"} حتى الآن · ${fa(H.nInc)} طلبية محتسبة${pc!==null?" · "+fa(pc,1)+"% من ثمن الإنتاج":""}</span><b><bdi dir="ltr">${f(res)} د</bdi></b></div>
+  ${resBox(R)}<div class="hmh ${neg?"r":"g"}"><span>نتيجة المسلَّمة والمحدَّدة فقط · ${fa(H.nInc)} طلبية محتسبة${pc!==null?" · "+fa(pc,1)+"% من ثمن الإنتاج":""}</span><b><bdi dir="ltr">${f(res)} د</bdi></b></div>
   <div class="hmt">أين يذهب مال العميل؟ <small>من أصل ${f(T.sale)} د</small></div>${flow}
   <details class="orow mprow"><summary><span class="mpi">📋</span><span class="mpx"><b>ربح كل طلبية</b><small>${fa(ords.filter(o=>!o.tail).length)} طلبية محتسبة · الأعلى ربحاً أولاً</small></span></summary><div style="margin-top:6px">${ords.map(orow).join("")||'<div class="note">لا طلبيات.</div>'}</div></details>
   <details class="orow mprow" ${W.length?"open":""}><summary><span class="mpi">${W.length?"⚠️":"✅"}</span><span class="mpx"><b>فحص البيانات</b><small>${W.length?fa(W.length)+" تنبيه للمراجعة":"لا توجد تنبيهات"}</small></span></summary><div style="margin-top:6px">${W.length?`<ul class="hmw">${W.map(x=>"<li>"+x+"</li>").join("")}</ul>`:'<div class="note">البيانات مكتملة ومتناسقة ✓</div>'}${info.length?`<div class="note">للعلم: ${info.join(" · ")}.</div>`:""}</div></details>
