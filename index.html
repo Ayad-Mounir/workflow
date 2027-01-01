@@ -2551,7 +2551,8 @@ function mpData(k){
   const ex=(s2.charges||[]).map(x=>({n:String(x.name||"").trim(),a:num(x.amount)||0})).filter(x=>x.n||x.a);
   const gm={}; R.M.forEach(r=>{ const g=String(r.g); const o=gm[g]||(gm[g]={g,n:0,q:0,v:0,w:0,fin:0}); o.n++; o.q+=r.q||0; o.v+=(r.p||0)*(r.q||0); o.w+=r.wages||0; if(r.fin) o.fin++; });
   const tg=k===cur?st.models:((st.arch[k]||{}).models||[]);
-  const IVL=st.invoices||[]; const mr=R.M.map(r=>{ const m=tg[r.i]||{}, ivid=m.inv||m.payBy, ivv=ivid&&IVL.find(z=>z.id===ivid), auto=!!ivid&&m.pay!=="done"; return {billed:!!(m.payBy&&IVL.some(z=>z.id===m.payBy)),i:r.i,g:String(r.g),name:r.m,q:r.q||0,p:r.p||0,amt:(r.q||0)*(r.p||0),fin:!!r.fin,auto,pay:auto?"done":(m.pay||""),pd:auto?(m.payDate||(ivv&&ivv.at?String(ivv.at).slice(0,10):"")):(m.payDate||"")}; }).filter(x=>mpInMonth(k,tg[x.i])).concat(mpBilled(k,R,tg)).filter(x=>x.billed||!(x.pay==="done"&&/^\d{4}-\d{2}/.test(x.pd)&&x.pd.slice(0,7)<k.split("-")[0]+"-"+String(k.split("-")[1]).padStart(2,"0"))).sort((a,b)=>a.g-b.g||a.i-b.i);
+  const MI=q=>{ const p=String(q).slice(0,7).split("-").map(Number); return p[0]*12+p[1]; };
+  const IVL=st.invoices||[]; const mr=R.M.map(r=>{ const m=tg[r.i]||{}, ivid=m.inv||m.payBy, ivv=ivid&&IVL.find(z=>z.id===ivid), late=!!ivid&&/^\d{4}-\d{2}/.test(m.payDate||"")&&MI(m.payDate)>MI(k), auto=!!ivid&&m.pay!=="done"&&!late; return {late,i:r.i,g:String(r.g),name:r.m,q:r.q||0,p:r.p||0,amt:(r.q||0)*(r.p||0),fin:!!r.fin,auto,pay:late?"":auto?"done":(m.pay||""),pd:late?"":auto?(m.payDate||(ivv&&ivv.at?String(ivv.at).slice(0,10):"")):(m.payDate||"")}; }).filter(x=>!(x.pay==="done"&&/^\d{4}-\d{2}/.test(x.pd)&&MI(x.pd)<MI(k))).sort((a,b)=>a.g-b.g||a.i-b.i);
   const gr=[...new Set(mr.map(x=>x.g))].sort((a,b)=>a-b).map(g=>{ const l=mr.filter(x=>x.g===g); return {g,n:l.length,q:l.reduce((s,x)=>s+x.q,0),v:l.reduce((s,x)=>s+x.amt,0),w:0}; });
   return {R,hw,mw,ex,gr,mr,tg,lbl:MONTHS[+k.split("-")[1]-1]+" "+k.split("-")[0]};
 }
