@@ -2638,13 +2638,13 @@ function mpSet(m,pay,date){ mpCopies(m).forEach(z=>{ z.pay=pay; if(date!==undefi
 /* طلبيات أنهتها المجموعة في شهر سابق ولم تُفوتر ولم تُؤدَّ: تبقى مستحقة في الشهر الحالي */
 function mpCarried(R,tg){ return (R.EX||[]).filter(e=>e.b!==null&&e.b<R.mS).map(e=>{ const m=mpLive(tg[e.i]||{}), p=num(m.price)||0; if(m.inv||m.payBy||(m.pay==="done"&&!m.payDate)) return null;
     return {carry:true,billed:false,i:e.i,g:String(e.g),name:e.m,q:e.q||0,p,amt:(e.q||0)*p,fin:true,auto:false,pay:m.pay||"",pd:m.payDate||""}; }).filter(Boolean); }
-function mpData(k){
+function mpData(k,rep){
   const cur=st.year+"-"+st.month; let s2=st;
   if(k!==cur){ const a=st.arch[k], p=k.split("-").map(Number); s2=JSON.parse(JSON.stringify(st));
     s2.year=p[0]; s2.month=p[1]; if(a.w){ s2.workers=JSON.parse(JSON.stringify(a.w)); if(a.groups) s2.groups=JSON.parse(JSON.stringify(a.groups)); } else s2.workers.forEach(w=>{ const o=(a.hours||[]).find(x=>x.n===w.name); w.hours=o?o.h:{}; w.advance=o?o.a:""; });
     s2.heads=a.heads||{}; if(a.charges) s2.charges=a.charges; s2.monthly=a.monthly||[]; s2.models=a.models||[];
     s2.today=p[0]+"-"+String(p[1]).padStart(2,"0")+"-"+String(new Date(Date.UTC(p[0],p[1],0)).getUTCDate()).padStart(2,"0"); }
-  const R=compute(s2);
+  const R=compute(s2,rep?{rep:1}:undefined);
   const hw=(s2.workers||[]).map(w=>{ let h=0,d=0; Object.keys(w.hours||{}).forEach(x=>{ const v=String(w.hours[x]??"").trim(); if(v===""||isAbs(v)) return; const n=num(v)||0; if(n>0){ h+=n; d++; } }); const rate=num(w.rate)||0, adv=num(w.advance)||0; return {n:String(w.name||"").trim(),h,d,rate,gross:h*rate,adv,net:h*rate-adv}; }).filter(x=>x.n||x.h);
   const mw=(s2.monthly||[]).map(x=>({n:String(x.name||"").trim(),a:num(x.amount)||0})).filter(x=>x.n||x.a);
   const ex=(s2.charges||[]).map(x=>({n:String(x.name||"").trim(),a:num(x.amount)||0})).filter(x=>x.n||x.a);
@@ -2734,7 +2734,7 @@ let hmOpen=false;
 function hmSel(){ try{ return ((JSON.parse(localStorage.getItem("hm-sel")||"{}"))[mpK])||[]; }catch(e){ return []; } }
 function hmSelSet(a){ try{ const o=JSON.parse(localStorage.getItem("hm-sel")||"{}"); o[mpK]=a; localStorage.setItem("hm-sel",JSON.stringify(o)); }catch(e){} }
 function hmData(){
-  const D=mpData(mpK), R=D.R, rows=profitRows(R,D.tg), T0=profitTotals(R,rows,true), od=new Map(), SEL=hmSel();
+  const D=mpData(mpK,1), R=D.R, rows=profitRows(R,D.tg), T0=profitTotals(R,rows,true), od=new Map(), SEL=hmSel();
   rows.forEach(x=>{ const r=x.r, nm=String(r.m||"").trim(), k=(x.tail?"T|":"")+nm.toLowerCase()+"|"+(x.tail?"":r.q);
     const o=od.get(k)||{key:k,dv:true,name:nm,q:x.tail?0:(r.q||0),gs:new Set(),sale:0,hasSale:false,gp:0,cost:0,fin:true,tail:!!x.tail,inv:true,n:0};
     o.n++; o.gs.add(String(r.g)); o.gp+=x.gp||0; o.cost+=(x.wh||0)+(x.wm||0)+(x.fx||0); if(x.sale!==null&&x.sale!==undefined){ o.sale+=x.sale; o.hasSale=true; }
